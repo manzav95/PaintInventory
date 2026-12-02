@@ -43,22 +43,70 @@ function itemsOfType(inventory, types) {
   );
 }
 
-/**
- * $/gal for waste buckets, from inventory unit prices of the matching type.
- * Acetone matches name / id when there is no dedicated type.
- */
-export function wasteCategoryUnitPrices(inventory = []) {
-  const acetone = (inventory || []).filter((item) =>
-    /acetone/i.test(
-      `${item?.name || ""} ${item?.id || ""} ${item?.color || ""} ${item?.type || ""}`,
-    ),
-  );
+export const WASTE_PRICE_SETTING_KEYS = [
+  "paint",
+  "clear_toner",
+  "primer",
+  "acetone",
+];
+
+/** UI placeholder hints only — never written to inventory. */
+export const WASTE_PRICE_UI_PLACEHOLDERS = {
+  paint: "55.56",
+  clear_toner: "47.19",
+  primer: "40",
+  acetone: "7.18",
+};
+
+export function parseWastePriceSetting(value) {
+  if (value == null) return null;
+  const raw = typeof value === "string" ? value.trim() : value;
+  if (raw === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return n;
+}
+
+function inventoryWasteUnitPrices(inventory = []) {
+  const skipAcetoneTypes = new Set([
+    "paint",
+    "custom_paint",
+    "primer",
+    "clear",
+    "precat",
+  ]);
+  const acetone = (inventory || []).filter((item) => {
+    const type = String(item?.type || "").toLowerCase();
+    if (skipAcetoneTypes.has(type)) return false;
+    const name = String(item?.name || "");
+    const id = String(item?.id || "");
+    return /acetone/i.test(`${name} ${id}`);
+  });
   return {
-    paint: averageUnitPrice(itemsOfType(inventory, ["paint", "custom_paint"])),
+    paint: averageUnitPrice(itemsOfType(inventory, ["paint"])),
     clear_toner: averageUnitPrice(itemsOfType(inventory, ["clear"])),
     primer: averageUnitPrice(itemsOfType(inventory, ["primer"])),
     acetone: averageUnitPrice(acetone),
   };
+}
+
+/**
+ * Waste $/gal per bucket: admin settings when set, else inventory averages.
+ */
+export function resolveWasteUnitPrices(settings = null, inventory = []) {
+  const fromInventory = inventoryWasteUnitPrices(inventory);
+  if (!settings || typeof settings !== "object") return fromInventory;
+  const merged = { ...fromInventory };
+  for (const key of WASTE_PRICE_SETTING_KEYS) {
+    const override = parseWastePriceSetting(settings[key]);
+    if (override != null) merged[key] = override;
+  }
+  return merged;
+}
+
+/** @deprecated Prefer resolveWasteUnitPrices(settings, inventory). */
+export function wasteCategoryUnitPrices(inventory = [], settings = null) {
+  return resolveWasteUnitPrices(settings, inventory);
 }
 
 export function wasteTotalsDollars(totals, prices) {

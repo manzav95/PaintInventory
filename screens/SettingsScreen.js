@@ -37,6 +37,8 @@ import confirmAction from "../utils/confirmAction";
 import SendUserMessageDialog from "../components/SendUserMessageDialog";
 import SafetyDocsPanel from "../components/SafetyDocsPanel";
 import { getActionColor } from "../utils/actionColors";
+import { WASTE_MATERIALS } from "../utils/wasteDrumConversion";
+import { WASTE_PRICE_UI_PLACEHOLDERS } from "../utils/pricing";
 
 const MONTH_NAMES = [
   "January",
@@ -65,6 +67,7 @@ const PANEL = {
   "admin-zeros": { title: "Zero quantities", parent: "admin" },
   "admin-hex": { title: "Color hex lookup", parent: "admin" },
   "admin-codes": { title: "External codes", parent: "admin" },
+  "admin-waste-prices": { title: "Waste tracking rates", parent: "admin" },
   "admin-docs": { title: "Safety sheets", parent: "admin" },
 };
 
@@ -206,6 +209,14 @@ export default function SettingsScreen({
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const [paintSuffix, setPaintSuffix] = useState("");
   const [savingSuffix, setSavingSuffix] = useState(false);
+  const [wastePriceInputs, setWastePriceInputs] = useState({
+    paint: "",
+    clear_toner: "",
+    primer: "",
+    acetone: "",
+  });
+  const [savingWastePrices, setSavingWastePrices] = useState(false);
+  const [wastePricesPanelLoading, setWastePricesPanelLoading] = useState(false);
   const [loginHistoryOpen, setLoginHistoryOpen] = useState(false);
   const [users, setUsers] = useState([]);
   const [usersLoading, setUsersLoading] = useState(false);
@@ -403,6 +414,39 @@ export default function SettingsScreen({
   useEffect(() => {
     if (panel === "admin-users" && isAdmin) loadUsers();
     if (panel === "admin-export" && isAdmin) loadExportPeriods();
+  }, [panel, isAdmin]);
+
+  useEffect(() => {
+    if (panel !== "admin-waste-prices" || !isAdmin) return;
+    let cancelled = false;
+    (async () => {
+      setWastePricesPanelLoading(true);
+      try {
+        const saved = await InventoryService.getWastePrices();
+        if (cancelled) return;
+        const inputs = { paint: "", clear_toner: "", primer: "", acetone: "" };
+        for (const key of Object.keys(inputs)) {
+          const v = saved?.[key];
+          inputs[key] =
+            v != null && Number.isFinite(Number(v)) ? String(v) : "";
+        }
+        setWastePriceInputs(inputs);
+      } catch (e) {
+        console.error("Load waste price settings error:", e);
+        if (!cancelled) {
+          showToast({
+            type: "error",
+            title: "Could not load waste rates",
+            message: e?.message || "Try again.",
+          });
+        }
+      } finally {
+        if (!cancelled) setWastePricesPanelLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [panel, isAdmin]);
 
   useEffect(() => {
@@ -692,6 +736,14 @@ export default function SettingsScreen({
                 onPress={() => setPanel("admin-codes")}
               />
               <SettingsMenuRow
+                icon="delete-outline"
+                title="Waste tracking rates"
+                compact
+                showChevron={false}
+                selected={panel === "admin-waste-prices"}
+                onPress={() => setPanel("admin-waste-prices")}
+              />
+              <SettingsMenuRow
                 icon="file-document-outline"
                 title="Safety sheets"
                 compact
@@ -836,6 +888,12 @@ export default function SettingsScreen({
         icon="barcode"
         title="External codes"
         onPress={() => setPanel("admin-codes")}
+      />
+      <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />
+      <SettingsMenuRow
+        icon="delete-outline"
+        title="Waste tracking rates"
+        onPress={() => setPanel("admin-waste-prices")}
       />
       <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />
       <SettingsMenuRow
@@ -1414,6 +1472,98 @@ export default function SettingsScreen({
     </AppSurface>
   );
 
+  const renderAdminWastePrices = () => (
+    <AppSurface>
+      <AppText variant="sectionTitle" style={styles.sectionTitle}>
+        Waste tracking $/gal
+      </AppText>
+      <AppText
+        variant="caption"
+        tone="muted"
+        style={styles.settingDescription}
+      >
+        Default rates for admin waste dollar totals. Leave blank to use the
+        inventory average for that bucket.
+      </AppText>
+      {wastePricesPanelLoading ? (
+        <ActivityIndicator style={{ marginVertical: 16 }} />
+      ) : (
+        <>
+          {WASTE_MATERIALS.map((mat) => (
+            <TextInput
+              key={mat.key}
+              label={`${mat.label} ($/gal)`}
+              value={wastePriceInputs[mat.key] ?? ""}
+              onChangeText={(text) =>
+                setWastePriceInputs((prev) => ({
+                  ...prev,
+                  [mat.key]: text,
+                }))
+              }
+              mode="outlined"
+              style={styles.adminInput}
+              keyboardType="decimal-pad"
+              placeholder={WASTE_PRICE_UI_PLACEHOLDERS[mat.key]}
+              editable={!savingWastePrices}
+            />
+          ))}
+          <AppButton
+            mode="outlined"
+            style={styles.adminButton}
+            disabled={savingWastePrices || wastePricesPanelLoading}
+            onPress={async () => {
+              try {
+                setSavingWastePrices(true);
+                const payload = {};
+                for (const mat of WASTE_MATERIALS) {
+                  payload[mat.key] = String(
+                    wastePriceInputs[mat.key] ?? "",
+                  ).trim();
+                }
+                const result = await InventoryService.setWastePrices(
+                  payload,
+                  userName || "unknown",
+                );
+                if (!result?.success) {
+                  Alert.alert(
+                    "Error",
+                    result?.error || "Failed to save waste rates.",
+                  );
+                  return;
+                }
+                const confirmed = await InventoryService.getWastePrices();
+                const inputs = {
+                  paint: "",
+                  clear_toner: "",
+                  primer: "",
+                  acetone: "",
+                };
+                for (const key of Object.keys(inputs)) {
+                  const v = confirmed?.[key];
+                  inputs[key] =
+                    v != null && Number.isFinite(Number(v)) ? String(v) : "";
+                }
+                setWastePriceInputs(inputs);
+                showToast({
+                  type: "success",
+                  title: "Waste rates saved",
+                  message: "Waste Tracking totals will use these $/gal values.",
+                });
+              } catch (e) {
+                console.error("Save waste prices error:", e);
+                Alert.alert("Error", e?.message || "Failed to save waste rates.");
+              } finally {
+                setSavingWastePrices(false);
+              }
+            }}
+          >
+            {savingWastePrices ? "Saving..." : "Save rates"}
+          </AppButton>
+        </>
+      )}
+    </AppSurface>
+  );
+
   const renderAdminDocs = () => (
     <AppSurface>
       <AppText variant="caption" tone="muted" style={{ marginBottom: 8 }}>
@@ -1446,6 +1596,8 @@ export default function SettingsScreen({
         return isAdmin ? renderAdminHex() : renderRoot();
       case "admin-codes":
         return isAdmin ? renderAdminCodes() : renderRoot();
+      case "admin-waste-prices":
+        return isAdmin ? renderAdminWastePrices() : renderRoot();
       case "admin-docs":
         return isAdmin ? renderAdminDocs() : renderRoot();
       case "root":

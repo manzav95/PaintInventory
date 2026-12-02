@@ -1,8 +1,8 @@
 {
   "changes": [
+    "Settings → Admin → Waste tracking rates: set default $/gal for paint, clear, primer, and acetone.",
+    "Waste dollar totals use those rates when set; blank fields fall back to inventory averages.",
     "Receive from PO opens as a shorter bottom sheet you can drag taller or close.",
-    "Tapping a PO opens a second sheet in front for that order’s receive lines.",
-    "Open POs are listed oldest first so the longest-waiting orders are on top.",
-    "Help, login history, job photos, and notifications use the same drag sheets."
+    "Open POs are listed oldest first so the longest-waiting orders are on top."
   ]
 }
