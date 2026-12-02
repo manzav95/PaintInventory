@@ -192,6 +192,7 @@ export default function App() {
   const [inventory, setInventory] = useState([]);
   const [inventoryLoaded, setInventoryLoaded] = useState(false);
   const [materialUsageOvertime, setMaterialUsageOvertime] = useState(false);
+  const [wastePriceSettings, setWastePriceSettings] = useState(null);
   const [userName, setUserName] = useState(null);
   const [userRole, setUserRole] = useState('user');
   const [sessionReady, setSessionReady] = useState(false);
@@ -902,7 +903,7 @@ export default function App() {
       // Critical path: inventory + lightweight summaries only.
       // Heavy audit / receive-order caches refresh in the background so the
       // spinner clears as soon as the list is usable.
-      const [items, ot, summary] = await Promise.all([
+      const [items, ot, summary, wastePrices] = await Promise.all([
         InventoryService.getAllItems(),
         MaterialUsageService.getOvertime().catch((e) => {
           console.error('Error loading overtime setting:', e);
@@ -912,10 +913,15 @@ export default function App() {
           console.error('Error loading on-order summary:', e);
           return {};
         }),
+        InventoryService.getWastePrices().catch((e) => {
+          console.error('Error loading waste price settings:', e);
+          return null;
+        }),
       ]);
       setInventory(items);
       if (ot != null) setMaterialUsageOvertime(ot);
       setOnOrderSummary(summary || {});
+      if (wastePrices != null) setWastePriceSettings(wastePrices);
 
       // Soft or force-refresh shared caches — never block the UI spinner.
       refreshReceiveOrders(refreshCaches);
@@ -2214,6 +2220,7 @@ export default function App() {
             userName={actorName}
             isAdmin={isAdmin}
             inventory={inventory}
+            wastePriceSettings={wastePriceSettings}
             embeddedInShell={embeddedInShell}
             formRefreshKey={formRefreshKey}
             onBack={() => navigateTo('home')}

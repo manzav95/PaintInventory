@@ -52,7 +52,7 @@ import { colors } from "../theme/tokens";
 import { AppEmptyState } from "../components/ui";
 import {
   formatCurrency,
-  wasteCategoryUnitPrices,
+  resolveWasteUnitPrices,
   wasteTotalsDollars,
 } from "../utils/pricing";
 
@@ -86,6 +86,7 @@ export default function WasteTrackingScreen({
   userName = "",
   isAdmin = false,
   inventory = [],
+  wastePriceSettings = null,
   embeddedInShell = false,
   formRefreshKey = 0,
   onBack,
@@ -156,8 +157,9 @@ export default function WasteTrackingScreen({
     [records],
   );
   const wastePrices = useMemo(
-    () => (isAdmin ? wasteCategoryUnitPrices(inventory) : null),
-    [isAdmin, inventory],
+    () =>
+      isAdmin ? resolveWasteUnitPrices(wastePriceSettings, inventory) : null,
+    [isAdmin, inventory, wastePriceSettings],
   );
   const wasteMoney = (totals) =>
     isAdmin && wastePrices

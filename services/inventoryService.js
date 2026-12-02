@@ -272,6 +272,28 @@ class InventoryService {
     }
   }
 
+  async getWastePrices() {
+    try {
+      const result = await _fetch('/api/settings/waste-prices');
+      return result && typeof result === 'object' ? result : {};
+    } catch (error) {
+      console.error('Error getting waste prices:', error);
+      return {};
+    }
+  }
+
+  async setWastePrices(prices, userName) {
+    try {
+      await _fetch('/api/settings/waste-prices', {
+        method: 'POST',
+        body: JSON.stringify({ ...prices, userName }),
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  }
+
   async generateNextId() {
     try {
       const result = await _fetch('/api/settings/next-id');

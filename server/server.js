@@ -666,6 +666,69 @@ app.post('/api/settings/paint-external-suffix', async (req, res) => {
   }
 });
 
+const WASTE_PRICE_DB_KEYS = {
+  paint: 'waste_price_paint',
+  clear_toner: 'waste_price_clear',
+  primer: 'waste_price_primer',
+  acetone: 'waste_price_acetone',
+};
+
+function parseWastePriceSettingValue(raw) {
+  if (raw == null) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  const n = Number(s);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return n;
+}
+
+app.get('/api/settings/waste-prices', async (req, res) => {
+  try {
+    const out = {};
+    for (const [field, dbKey] of Object.entries(WASTE_PRICE_DB_KEYS)) {
+      const raw = await db.getSetting(dbKey);
+      out[field] = parseWastePriceSettingValue(raw);
+    }
+    res.json(out);
+  } catch (error) {
+    console.error('Error fetching waste prices:', error);
+    res.status(500).json({ error: 'Failed to fetch waste prices' });
+  }
+});
+
+app.post('/api/settings/waste-prices', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const userName = body.userName || 'unknown';
+    const saved = {};
+    for (const [field, dbKey] of Object.entries(WASTE_PRICE_DB_KEYS)) {
+      if (!Object.prototype.hasOwnProperty.call(body, field)) continue;
+      const raw = body[field];
+      const empty =
+        raw == null ||
+        (typeof raw === 'string' && raw.trim() === '');
+      if (empty) {
+        await db.setSetting(dbKey, '');
+        saved[field] = null;
+      } else {
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 0) {
+          return res.status(400).json({
+            error: `${field} must be a number >= 0 or empty to clear`,
+          });
+        }
+        await db.setSetting(dbKey, String(n));
+        saved[field] = n;
+      }
+    }
+    await db.addAuditLog('set_waste_prices', null, userName, saved);
+    res.json({ success: true, ...saved });
+  } catch (error) {
+    console.error('Error setting waste prices:', error);
+    res.status(500).json({ error: 'Failed to set waste prices' });
+  }
+});
+
 app.get('/api/reports/summary', async (req, res) => {
   try {
     const fromDate = (req.query.from && String(req.query.from).trim()) || null;
