@@ -54,7 +54,7 @@ export function wasteCategoryUnitPrices(inventory = []) {
     ),
   );
   return {
-    paint: averageUnitPrice(itemsOfType(inventory, ["paint", "custom_paint"])),
+    paint: averageUnitPrice(itemsOfType(inventory, ["paint"])),
     clear_toner: averageUnitPrice(itemsOfType(inventory, ["clear"])),
     primer: averageUnitPrice(itemsOfType(inventory, ["primer"])),
     acetone: averageUnitPrice(acetone),

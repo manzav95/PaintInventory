@@ -1,8 +1,8 @@
 {
   "changes": [
+    "Waste paint drum cost uses the average stock paint price, not custom colors.",
     "Receive from PO opens as a shorter bottom sheet you can drag taller or close.",
     "Tapping a PO opens a second sheet in front for that order’s receive lines.",
-    "Open POs are listed oldest first so the longest-waiting orders are on top.",
-    "Help, login history, job photos, and notifications use the same drag sheets."
+    "Open POs are listed oldest first so the longest-waiting orders are on top."
   ]
 }
