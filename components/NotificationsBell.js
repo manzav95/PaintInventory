@@ -476,6 +476,7 @@ export default function NotificationsBell({
           visible={visible}
           onDismiss={() => setVisible(false)}
           title="Notifications"
+          detent="standard"
           subtitle={
             isAdmin
               ? "Clears your admin alerts for today on this device only."

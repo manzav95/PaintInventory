@@ -138,6 +138,25 @@ function getOrderExpectedLabel(order) {
   });
 }
 
+function orderPlacedTime(order) {
+  const t = order?.placed_at ? new Date(order.placed_at).getTime() : NaN;
+  return Number.isFinite(t) ? t : Infinity;
+}
+
+/** Oldest placed first, then PO number; undated orders go last. */
+export function sortOrdersOldestFirst(orders) {
+  return [...(orders || [])].sort((a, b) => {
+    const ta = orderPlacedTime(a);
+    const tb = orderPlacedTime(b);
+    if (ta !== tb) return ta < tb ? -1 : 1;
+    return String(a?.po_number ?? a?.id ?? "").localeCompare(
+      String(b?.po_number ?? b?.id ?? ""),
+      undefined,
+      { numeric: true },
+    );
+  });
+}
+
 function getOrderTypeChips(order, getItemTypeForOrder, theme) {
   const seen = new Map();
   for (const line of order?.lines || []) {
@@ -540,7 +559,9 @@ export default function ReceivePoModal({
     String(o?.status ?? "")
       .toLowerCase()
       .trim() === "open";
-  const openOrders = (receiveOrdersList || []).filter(isOpen);
+  const openOrders = sortOrdersOldestFirst(
+    (receiveOrdersList || []).filter(isOpen),
+  );
   const expLabel = selectedReceiveOrder
     ? getOrderExpectedLabel(selectedReceiveOrder)
     : null;
@@ -607,7 +628,7 @@ export default function ReceivePoModal({
   );
 
   const listBody = (
-              <>
+              <View style={isMobilePortrait ? styles.sheetFill : null}>
                 <View style={styles.listIntro}>
                   <View
                     style={[
@@ -669,7 +690,8 @@ export default function ReceivePoModal({
                 ) : (
                   <ScrollFrame
                     bordered={false}
-                    maxHeight={listScrollMax}
+                    fill={isMobilePortrait}
+                    maxHeight={isMobilePortrait ? undefined : listScrollMax}
                     style={{ marginBottom: 8 }}
                   >
                     {openOrders.map((order) => {
@@ -839,11 +861,11 @@ export default function ReceivePoModal({
                     })}
                   </ScrollFrame>
                 )}
-              </>
+              </View>
   );
 
   const detailBody = !selectedReceiveOrder ? null : (
-              <>
+              <View style={isMobilePortrait ? styles.sheetFill : null}>
                 {!isMobilePortrait ? (
                 <View
                   style={[
@@ -970,7 +992,8 @@ export default function ReceivePoModal({
                   <ScrollFrame
                     bordered={false}
                     key={String(detailResetKey)}
-                    maxHeight={detailScrollMax}
+                    fill={isMobilePortrait}
+                    maxHeight={isMobilePortrait ? undefined : detailScrollMax}
                     contentContainerStyle={{ paddingBottom: 12 }}
                     scrollProps={{ keyboardDismissMode: "on-drag" }}
                   >
@@ -1163,7 +1186,7 @@ export default function ReceivePoModal({
                   </AppButton>
                 </View>
                 ) : null}
-              </>
+              </View>
   );
 
   if (isMobilePortrait) {
@@ -1177,7 +1200,8 @@ export default function ReceivePoModal({
           title="Receive from PO"
           subtitle="Pick an open order to log delivery"
           size="large"
-          tall
+          detent="standard"
+          receded={step === "detail" && !!selectedReceiveOrder}
           scroll={false}
           dismissable={!receiveSubmitting}
           footer={listFooter}
@@ -1196,6 +1220,7 @@ export default function ReceivePoModal({
           }
           subtitle={expLabel ? `Expected ~${expLabel}` : "Gallons per line"}
           stacked
+          detent="half"
           scroll={false}
           keyboard
           dismissable={!receiveSubmitting}
@@ -1273,6 +1298,10 @@ export default function ReceivePoModal({
 }
 
 const styles = StyleSheet.create({
+  sheetFill: {
+    flex: 1,
+    minHeight: 0,
+  },
   modalRoot: {
     flex: 1,
   },

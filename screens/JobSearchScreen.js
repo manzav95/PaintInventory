@@ -655,6 +655,7 @@ export default function JobSearchScreen({
         onDismiss={() => setZoom(null)}
         title={zoom?.photo?.caption || "Photo"}
         size="large"
+        detent="standard"
         scroll={false}
       >
         {zoom?.uri ? (

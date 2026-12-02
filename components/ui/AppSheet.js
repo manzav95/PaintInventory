@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
+  Keyboard,
   Modal,
   PanResponder,
   Platform,
@@ -11,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { IconButton, Text, useTheme } from "react-native-paper";
+import { initialWindowMetrics } from "react-native-safe-area-context";
 import { layout, motion, radius, space, type } from "../../theme/tokens";
 import { useAppLayout } from "../../utils/layout";
 import { popupSurfaceColor } from "../../utils/themeColors";
@@ -18,11 +20,44 @@ import KeyboardScreen from "../KeyboardScreen";
 
 const OPEN_MS = motion.dialogMs || 220;
 const CLOSE_MS = motion.overlayOutMs || 150;
+const SHEET_CLOSE_MS = 240;
 const EASE_OUT = Easing.out(Easing.cubic);
+
+/** Extra sheet surface hidden below the screen so spring overshoot never shows a gap. */
+const SKIRT = 48;
+/** iOS-like spring: slight overshoot, settles quickly. */
+const SPRING = { stiffness: 260, damping: 24, mass: 1 };
+const DETENT_RATIO = { standard: 0.75, half: 0.5 };
+/** How far ahead (ms) a release flick is projected when picking a detent. */
+const FLING_PROJECT_MS = 180;
+
+function safeInsets() {
+  const insets = initialWindowMetrics?.insets;
+  if (Platform.OS === "web") {
+    return { top: 0, bottom: 0 };
+  }
+  return {
+    top: insets?.top ?? (Platform.OS === "ios" ? 47 : 24),
+    bottom: insets?.bottom ?? (Platform.OS === "ios" ? 34 : 0),
+  };
+}
+
+function resolveDetent({ detent, snap, tall, stacked }) {
+  if (detent === "standard" || detent === "half") return detent;
+  if (stacked) return "half";
+  if (snap || tall) return "standard";
+  return null;
+}
 
 /**
  * Bottom sheet on mobile portrait only.
  * Landscape, iPad, and desktop use a centered dialog.
+ *
+ * Detent sheets (`detent="standard"` ≈75% or `detent="half"` ≈50%, also
+ * `tall` / `snap` / `stacked`) have a fixed height that the body fills, and
+ * can be dragged by the handle/header up to full screen, back down, or away.
+ * Without a detent the sheet sizes to its content and drags down to dismiss.
+ * `receded` pushes a parent sheet back while a stacked sheet sits on top.
  */
 export default function AppSheet({
   visible,
@@ -38,11 +73,15 @@ export default function AppSheet({
   snap = false,
   stacked = false,
   tall = false,
+  detent,
+  receded = false,
 }) {
   const theme = useTheme();
   const { width, height, isMobilePortrait } = useAppLayout();
   const [mounted, setMounted] = useState(!!visible);
   const translateY = useRef(new Animated.Value(height)).current;
+  const vis = useRef(new Animated.Value(0)).current;
+  const recede = useRef(new Animated.Value(receded ? 1 : 0)).current;
   const dialogScale = useRef(new Animated.Value(visible ? 1 : 0.96)).current;
   const backdrop = useRef(new Animated.Value(visible ? 1 : 0)).current;
   const sheetH = useRef(Math.min(height, 480));
@@ -50,49 +89,78 @@ export default function AppSheet({
   const sheetMode = useRef(isMobilePortrait);
   sheetMode.current = isMobilePortrait;
   const tyNow = useRef(height);
-  const startTy = useRef(0);
+  const visNow = useRef(0);
+  const startPos = useRef(0);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
 
-  const expandH = Math.round(height * 0.88);
-  const compactH = Math.round(height * 0.46);
-  const compactTy = Math.max(0, expandH - compactH);
-  const snapOn = !!(snap && isMobilePortrait);
-  const snapOnRef = useRef(snapOn);
-  snapOnRef.current = snapOn;
-  const compactTyRef = useRef(compactTy);
-  compactTyRef.current = compactTy;
-  const expandHRef = useRef(expandH);
-  expandHRef.current = expandH;
+  const insets = safeInsets();
+  const detentKey = isMobilePortrait
+    ? resolveDetent({ detent, snap, tall, stacked })
+    : null;
+  const detentOn = !!detentKey;
+  const detentOnRef = useRef(detentOn);
+  detentOnRef.current = detentOn;
+
+  const topGap = insets.top + (Platform.OS === "web" ? 12 : 8);
+  const restH = detentOn
+    ? Math.round(height * DETENT_RATIO[detentKey])
+    : 0;
+  const fullH = Math.max(restH + 1, height - topGap);
+  const detentsRef = useRef({ rest: restH, full: fullH });
+  detentsRef.current = { rest: restH, full: fullH };
 
   const maxWidth = isMobilePortrait
     ? width
     : size === "large" || snap
       ? Math.min(width - 48, 560)
       : Math.min(width - 48, layout.modalMaxWidthLg);
-  const stackedH = Math.round(height * 0.78);
-  const maxHeight = snapOn
-    ? expandH
-    : stacked && isMobilePortrait
-      ? stackedH
-      : Math.round(height * (size === "large" ? 0.92 : 0.86));
+  const maxHeight = Math.round(height * (size === "large" ? 0.92 : 0.86));
 
   useEffect(() => {
-    const id = translateY.addListener(({ value }) => {
+    const a = translateY.addListener(({ value }) => {
       tyNow.current = value;
     });
-    return () => translateY.removeListener(id);
-  }, [translateY]);
+    const b = vis.addListener(({ value }) => {
+      visNow.current = value;
+    });
+    return () => {
+      translateY.removeListener(a);
+      vis.removeListener(b);
+    };
+  }, [translateY, vis]);
+
+  useEffect(() => {
+    Animated.spring(recede, {
+      toValue: receded ? 1 : 0,
+      ...SPRING,
+      useNativeDriver: false,
+    }).start();
+  }, [receded, recede]);
+
+  const springVis = (toValue, velocity = 0) => {
+    Animated.spring(vis, {
+      toValue,
+      velocity,
+      ...SPRING,
+      useNativeDriver: false,
+    }).start();
+  };
 
   const animateOpen = () => {
     dismissing.current = false;
+    if (sheetMode.current && detentOnRef.current) {
+      vis.setValue(0);
+      springVis(detentsRef.current.rest);
+      return;
+    }
     if (sheetMode.current) {
-      if (snapOnRef.current) sheetH.current = expandHRef.current;
       translateY.setValue(sheetH.current || height);
       dialogScale.setValue(1);
       Animated.parallel([
-        Animated.timing(translateY, {
+        Animated.spring(translateY, {
           toValue: 0,
-          duration: OPEN_MS,
-          easing: EASE_OUT,
+          ...SPRING,
           useNativeDriver: false,
         }),
         Animated.timing(backdrop, {
@@ -125,10 +193,26 @@ export default function AppSheet({
   const animateClose = (after) => {
     if (dismissing.current) return;
     dismissing.current = true;
+    const finish = ({ finished }) => {
+      dismissing.current = false;
+      if (finished) {
+        setMounted(false);
+        after?.();
+      }
+    };
+    if (sheetMode.current && detentOnRef.current) {
+      Animated.timing(vis, {
+        toValue: 0,
+        duration: SHEET_CLOSE_MS,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: false,
+      }).start(finish);
+      return;
+    }
     Animated.parallel([
       Animated.timing(translateY, {
         toValue: sheetMode.current ? sheetH.current || height : 0,
-        duration: CLOSE_MS,
+        duration: sheetMode.current ? SHEET_CLOSE_MS : CLOSE_MS,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: false,
       }),
@@ -140,16 +224,10 @@ export default function AppSheet({
       }),
       Animated.timing(backdrop, {
         toValue: 0,
-        duration: CLOSE_MS,
+        duration: sheetMode.current ? SHEET_CLOSE_MS : CLOSE_MS,
         useNativeDriver: false,
       }),
-    ]).start(({ finished }) => {
-      dismissing.current = false;
-      if (finished) {
-        setMounted(false);
-        after?.();
-      }
-    });
+    ]).start(finish);
   };
 
   useEffect(() => {
@@ -163,6 +241,29 @@ export default function AppSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
+  useEffect(() => {
+    if (!visible || !detentOn || dismissing.current) return;
+    const cur = visNow.current;
+    if (cur <= 0) return;
+    springVis(cur > (restH + fullH) / 2 ? fullH : restH);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restH, fullH]);
+
+  // Typing in a short sheet: give the form the whole screen.
+  useEffect(() => {
+    if (!visible || !keyboard || !detentOn || Platform.OS === "web") {
+      return undefined;
+    }
+    const evt = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const sub = Keyboard.addListener(evt, () => {
+      if (visNow.current < detentsRef.current.full - 2) {
+        springVis(detentsRef.current.full);
+      }
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, keyboard, detentOn]);
+
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
   const dismissableRef = useRef(dismissable);
@@ -173,78 +274,116 @@ export default function AppSheet({
     onDismissRef.current?.();
   };
 
-  const snapTo = (to) => {
-    Animated.spring(translateY, {
-      toValue: to,
-      useNativeDriver: false,
-      speed: 18,
-      bounciness: 0,
-    }).start();
+  /** Dismiss from a drag; spring back if the owner keeps the sheet open. */
+  const dragDismiss = (settle) => {
+    onDismissRef.current?.();
+    setTimeout(() => {
+      if (visibleRef.current && !dismissing.current) settle();
+    }, 260);
   };
 
   const pan = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, g) => {
-          if (!sheetMode.current || !dismissableRef.current) return false;
-          if (Math.abs(g.dy) < 6 || Math.abs(g.dy) <= Math.abs(g.dx)) {
+          if (!sheetMode.current) return false;
+          if (Math.abs(g.dy) < 5 || Math.abs(g.dy) <= Math.abs(g.dx)) {
             return false;
           }
-          if (snapOnRef.current) return true;
-          return g.dy > 0;
+          if (detentOnRef.current) return true;
+          return dismissableRef.current && g.dy > 0;
         },
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
-          startTy.current = tyNow.current;
+          if (detentOnRef.current) {
+            vis.stopAnimation();
+            startPos.current = visNow.current;
+          } else {
+            translateY.stopAnimation();
+            startPos.current = tyNow.current;
+          }
         },
         onPanResponderMove: (_, g) => {
           if (!sheetMode.current) return;
-          if (snapOnRef.current) {
-            const next = Math.max(
-              0,
-              Math.min(expandHRef.current, startTy.current + g.dy),
-            );
-            translateY.setValue(next);
+          if (detentOnRef.current) {
+            const { full } = detentsRef.current;
+            let next = startPos.current - g.dy;
+            if (next > full) next = full + (next - full) * 0.25;
+            if (!dismissableRef.current) {
+              const { rest } = detentsRef.current;
+              if (next < rest) next = rest - (rest - next) * 0.25;
+            }
+            vis.setValue(Math.max(0, next));
             return;
           }
-          if (g.dy > 0) translateY.setValue(g.dy);
+          const next = startPos.current + g.dy;
+          translateY.setValue(next >= 0 ? next : next * 0.25);
         },
         onPanResponderRelease: (_, g) => {
           if (!sheetMode.current) return;
-          if (snapOnRef.current) {
-            const ty = Math.max(
-              0,
-              Math.min(expandHRef.current, startTy.current + g.dy),
-            );
-            const compact = compactTyRef.current;
-            const tall = expandHRef.current;
-            const dismissAt = compact + Math.min(72, (tall - compact) * 0.35);
-            if (ty >= dismissAt) {
-              onDismissRef.current?.();
+          if (detentOnRef.current) {
+            const { rest, full } = detentsRef.current;
+            const upV = -g.vy;
+            const cur = visNow.current;
+            const projected = cur + upV * FLING_PROJECT_MS;
+            const stops = dismissableRef.current ? [0, rest, full] : [rest, full];
+            let target = stops[0];
+            for (const s of stops) {
+              if (Math.abs(s - projected) < Math.abs(target - projected)) {
+                target = s;
+              }
+            }
+            if (target === 0) {
+              dragDismiss(() => springVis(rest));
               return;
             }
-            snapTo(ty < compact / 2 ? 0 : compact);
+            springVis(target, upV);
             return;
           }
-          if (g.dy > 72 || g.vy > 1.1) {
-            onDismissRef.current?.();
+          const settle = () =>
+            Animated.spring(translateY, {
+              toValue: 0,
+              ...SPRING,
+              useNativeDriver: false,
+            }).start();
+          if (dismissableRef.current && (g.dy > 72 || g.vy > 1.1)) {
+            dragDismiss(settle);
             return;
           }
-          snapTo(0);
+          settle();
+        },
+        onPanResponderTerminate: () => {
+          if (detentOnRef.current) {
+            const { rest, full } = detentsRef.current;
+            springVis(visNow.current > (rest + full) / 2 ? full : rest);
+          } else {
+            Animated.spring(translateY, {
+              toValue: 0,
+              ...SPRING,
+              useNativeDriver: false,
+            }).start();
+          }
         },
       }),
-    [translateY],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [translateY, vis],
   );
 
   if (!mounted) return null;
 
   const fill = popupSurfaceColor(theme);
   const headerDrag = isMobilePortrait ? pan.panHandlers : null;
+  const bottomPad = isMobilePortrait
+    ? Platform.OS === "web"
+      ? 18
+      : Math.max(28, insets.bottom)
+    : space[4];
   const body = (
-    <View style={[styles.body, snapOn && styles.bodyFill]}>
+    <View style={[styles.body, detentOn && styles.bodyFill]}>
       {scroll ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={[styles.scroll, snapOn && styles.scrollFill]}
+          style={[styles.scroll, detentOn && styles.scrollFill]}
           contentContainerStyle={styles.scrollContent}
           bounces={false}
         >
@@ -256,6 +395,59 @@ export default function AppSheet({
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
   );
+
+  const recedeTransform = [
+    {
+      scale: recede.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 0.94],
+      }),
+    },
+  ];
+
+  let sheetMotion;
+  let scrimOpacity;
+  if (!isMobilePortrait) {
+    sheetMotion = {
+      opacity: backdrop,
+      transform: [{ scale: dialogScale }],
+    };
+    scrimOpacity = backdrop;
+  } else if (detentOn) {
+    sheetMotion = {
+      height: vis.interpolate({
+        inputRange: [0, restH, fullH, fullH + 80],
+        outputRange: [
+          restH + SKIRT,
+          restH + SKIRT,
+          fullH + SKIRT,
+          fullH + SKIRT + 20,
+        ],
+        extrapolate: "clamp",
+      }),
+      transform: [
+        {
+          translateY: vis.interpolate({
+            inputRange: [0, restH],
+            outputRange: [restH + SKIRT, 0],
+            extrapolate: "clamp",
+          }),
+        },
+        ...recedeTransform,
+      ],
+    };
+    scrimOpacity = vis.interpolate({
+      inputRange: [0, restH],
+      outputRange: [0, 1],
+      extrapolate: "clamp",
+    });
+  } else {
+    sheetMotion = {
+      maxHeight: maxHeight + SKIRT,
+      transform: [{ translateY }, ...recedeTransform],
+    };
+    scrimOpacity = backdrop;
+  }
 
   return (
     <Modal
@@ -282,57 +474,41 @@ export default function AppSheet({
             style={[
               styles.scrim,
               stacked && styles.scrimStacked,
-              {
-                opacity: backdrop.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, 1],
-                }),
-              },
+              { opacity: scrimOpacity },
             ]}
           />
         </Pressable>
         <Animated.View
           onLayout={(e) => {
-            if (snapOnRef.current) {
-              sheetH.current = expandHRef.current;
-              return;
-            }
+            if (detentOnRef.current) return;
             sheetH.current = e.nativeEvent.layout.height || sheetH.current;
           }}
           style={[
             isMobilePortrait ? styles.sheet : styles.dialog,
-            snapOn && styles.sheetSnap,
             stacked && isMobilePortrait && styles.sheetStacked,
             {
               backgroundColor: fill,
               borderColor: theme.colors.outlineVariant,
               maxWidth,
-              maxHeight,
-              ...(snapOn ? { height: expandH } : null),
-              ...(stacked && isMobilePortrait ? { height: stackedH } : null),
-              ...(tall && isMobilePortrait && !stacked
-                ? { height: maxHeight }
-                : null),
-              paddingBottom: isMobilePortrait
-                ? Platform.OS === "web"
-                  ? 18
-                  : 28
-                : space[4],
-              opacity: isMobilePortrait
-                ? 1
-                : backdrop.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0, 1],
-                  }),
-              transform: isMobilePortrait
-                ? [{ translateY }]
-                : [{ scale: dialogScale }],
+              ...(isMobilePortrait
+                ? { marginBottom: -SKIRT, paddingBottom: bottomPad + SKIRT }
+                : { maxHeight, paddingBottom: bottomPad }),
             },
+            sheetMotion,
           ]}
         >
           <View {...(headerDrag || {})}>
             {isMobilePortrait ? (
-              <View style={styles.handleHit}>
+              <View
+                style={styles.handleHit}
+                accessibilityRole="adjustable"
+                accessibilityLabel="Sheet grabber"
+                accessibilityHint={
+                  detentOn
+                    ? "Drag up for full screen or down to close"
+                    : "Drag down to close"
+                }
+              >
                 <View
                   style={[
                     styles.handle,
@@ -380,7 +556,11 @@ export default function AppSheet({
               </View>
             ) : null}
           </View>
-          {keyboard ? <KeyboardScreen fill={false}>{body}</KeyboardScreen> : body}
+          {keyboard ? (
+            <KeyboardScreen fill={detentOn}>{body}</KeyboardScreen>
+          ) : (
+            body
+          )}
         </Animated.View>
       </View>
     </Modal>
@@ -506,6 +686,7 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: "100%",
+    flexDirection: "column",
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
     borderWidth: 1,
@@ -542,11 +723,6 @@ const styles = StyleSheet.create({
           shadowOpacity: 0.28,
           shadowRadius: 16,
         }),
-  },
-  sheetSnap: {
-    flexGrow: 0,
-    flexShrink: 0,
-    minHeight: 0,
   },
   handleHit: {
     alignItems: "center",
