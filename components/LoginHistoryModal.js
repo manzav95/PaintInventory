@@ -15,7 +15,7 @@ import {
 import AppButton from "./ui/AppButton";
 import AppSheet from "./ui/AppSheet";
 import LoginLogService from "../services/loginLogService";
-import { DESKTOP_BREAKPOINT } from "../utils/layout";
+import { DESKTOP_BREAKPOINT, useAppLayout } from "../utils/layout";
 import ScrollFrame from "./ScrollFrame";
 import { displayUserName } from "../utils/displayUserName";
 import { popupSurfaceColor } from "../utils/themeColors";
@@ -40,6 +40,7 @@ function loginDisplayName(userName) {
 
 export default function LoginHistoryModal({ visible, onDismiss }) {
   const theme = useTheme();
+  const { isMobilePortrait } = useAppLayout();
   const { width } = useWindowDimensions();
   const isWide = width >= DESKTOP_BREAKPOINT;
   const [logs, setLogs] = useState([]);
@@ -70,6 +71,7 @@ export default function LoginHistoryModal({ visible, onDismiss }) {
       onDismiss={onDismiss}
       title="User login history"
       size="large"
+      detent="standard"
       footer={
         <AppButton mode="outlined" onPress={onDismiss}>
           Close
@@ -107,7 +109,10 @@ export default function LoginHistoryModal({ visible, onDismiss }) {
               No logins recorded yet.
             </Text>
           ) : (
-            <ScrollFrame maxHeight={420}>
+            <ScrollFrame
+              fill={isMobilePortrait}
+              maxHeight={isMobilePortrait ? undefined : 420}
+            >
               {logs.map((row) => (
                 <View
                   key={row.id}

@@ -8,6 +8,7 @@ import {
 import { IconButton, Text, useTheme } from "react-native-paper";
 import ScrollFrame from "./ScrollFrame";
 import AppSheet from "./ui/AppSheet";
+import { useAppLayout } from "../utils/layout";
 
 /**
  * Help content shape:
@@ -25,6 +26,7 @@ import AppSheet from "./ui/AppSheet";
  */
 export default function FormHelp({ content, style, size = 22, accessibilityLabel }) {
   const theme = useTheme();
+  const { isMobilePortrait } = useAppLayout();
   const [open, setOpen] = useState(false);
 
   if (!content?.title) return null;
@@ -46,9 +48,11 @@ export default function FormHelp({ content, style, size = 22, accessibilityLabel
         onDismiss={() => setOpen(false)}
         title={content.title}
         size="large"
+        detent="standard"
       >
             <ScrollFrame
-              maxHeight={520}
+              fill={isMobilePortrait}
+              maxHeight={isMobilePortrait ? undefined : 520}
               contentContainerStyle={styles.sheetBody}
               style={styles.sheetScroll}
             >
