@@ -23,17 +23,61 @@ export function formatCurrency(amount) {
   });
 }
 
+/** Stock acetone drums are 55 gal when unit_label does not specify otherwise. */
+export const WASTE_DRUM_GALLONS_DEFAULT = 55;
+
+/**
+ * Normalize stored item.price to $/gal for waste math.
+ * Most SKUs store $/gal; when unit_label mentions a drum, divide by drum size.
+ */
+export function itemPricePerGallonForWaste(item) {
+  const price = Number(item?.price);
+  if (!Number.isFinite(price) || price <= 0) return null;
+  const label = String(item?.unit_label || "").trim().toLowerCase();
+  if (!label || !/\bdrum\b/.test(label)) return price;
+  const m = label.match(/(\d+(?:\.\d+)?)\s*-?\s*gal/);
+  const drumGal =
+    m && Number.isFinite(Number(m[1])) && Number(m[1]) > 0
+      ? Number(m[1])
+      : WASTE_DRUM_GALLONS_DEFAULT;
+  return price / drumGal;
+}
+
 function positivePrices(items) {
   return (items || [])
-    .map((item) => Number(item?.price))
+    .map((item) => itemPricePerGallonForWaste(item))
     .filter((p) => Number.isFinite(p) && p > 0);
 }
 
-/** Mean catalog unit price. 0 when nothing matches. */
+/** Mean catalog unit price ($/gal). 0 when nothing matches. */
 export function averageUnitPrice(items) {
   const prices = positivePrices(items);
   if (!prices.length) return 0;
   return prices.reduce((sum, p) => sum + p, 0) / prices.length;
+}
+
+const COATING_TYPES = new Set([
+  "paint",
+  "custom_paint",
+  "precat",
+  "primer",
+  "clear",
+  "stain",
+  "custom_stain",
+  "dye",
+]);
+
+/** Inventory rows that should contribute to the acetone waste $/gal average. */
+export function isAcetoneWasteInventoryItem(item) {
+  if (!item) return false;
+  const type = String(item?.type || "").toLowerCase();
+  if (COATING_TYPES.has(type)) return false;
+  const name = String(item?.name || "").trim();
+  const id = String(item?.id || "").trim();
+  if (/^acetone$/i.test(name) || /^acetone$/i.test(id)) return true;
+  if (/^acetone\b/i.test(name) || /^acetone\b/i.test(id)) return true;
+  if (type === "catalyst" && /acetone/i.test(`${name} ${id}`)) return true;
+  return /acetone/i.test(`${name} ${id}`);
 }
 
 function itemsOfType(inventory, types) {
@@ -45,14 +89,10 @@ function itemsOfType(inventory, types) {
 
 /**
  * $/gal for waste buckets, from inventory unit prices of the matching type.
- * Acetone matches name / id when there is no dedicated type.
+ * Acetone: solvent/catalyst SKUs only (paint/custom names are not blended in).
  */
 export function wasteCategoryUnitPrices(inventory = []) {
-  const acetone = (inventory || []).filter((item) =>
-    /acetone/i.test(
-      `${item?.name || ""} ${item?.id || ""} ${item?.color || ""} ${item?.type || ""}`,
-    ),
-  );
+  const acetone = (inventory || []).filter(isAcetoneWasteInventoryItem);
   return {
     paint: averageUnitPrice(itemsOfType(inventory, ["paint", "custom_paint"])),
     clear_toner: averageUnitPrice(itemsOfType(inventory, ["clear"])),
