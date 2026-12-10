@@ -7,10 +7,14 @@ const useNative = Platform.OS !== "web";
 /**
  * Keeps a screen mounted while hidden; fades in when shown again.
  */
-export default function KeepAlivePane({ active, children, style }) {
+export default function KeepAlivePane({ active, children, style, fade = true }) {
   const opacity = useRef(new Animated.Value(active ? 1 : 0)).current;
 
   useEffect(() => {
+    if (!fade) {
+      opacity.setValue(active ? 1 : 0);
+      return undefined;
+    }
     if (!active) {
       opacity.setValue(0);
       return undefined;
@@ -23,7 +27,7 @@ export default function KeepAlivePane({ active, children, style }) {
     });
     anim.start();
     return () => anim.stop();
-  }, [active, opacity]);
+  }, [active, fade, opacity]);
 
   return (
     <Animated.View

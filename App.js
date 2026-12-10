@@ -247,6 +247,7 @@ export default function App() {
     scrollOffset: 0,
   });
   const [materialUsageVisited, setMaterialUsageVisited] = useState(false);
+  const [formulasVisited, setFormulasVisited] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [lineupAlert, setLineupAlert] = useState(null);
   const lineupAlertInitializedRef = useRef(false);
@@ -256,6 +257,9 @@ export default function App() {
   useEffect(() => {
     if (currentScreen === 'materialUsage') {
       setMaterialUsageVisited(true);
+    }
+    if (currentScreen === 'stainFormulas') {
+      setFormulasVisited(true);
     }
   }, [currentScreen]);
 
@@ -374,6 +378,9 @@ export default function App() {
     if (screen === 'materialUsage') {
       setMaterialUsageVisited(true);
     }
+    if (screen === 'stainFormulas') {
+      setFormulasVisited(true);
+    }
     if (screen === 'messages' && isAdmin) {
       // Clear Messages highlight as soon as admin opens the inbox
       setPendingFeedbackCount(0);
@@ -480,6 +487,7 @@ export default function App() {
   const openHashedScreen = (screen) => {
     if (!screen) return null;
     if (screen === 'materialUsage') setMaterialUsageVisited(true);
+    if (screen === 'stainFormulas') setFormulasVisited(true);
     if (screen === 'messages' && isAdminUser) {
       setPendingFeedbackCount(0);
       prevPendingFeedbackRef.current = 0;
@@ -648,6 +656,7 @@ export default function App() {
           ? screenFromWebHash(window.location.hash, { isAdmin: admin, isSales: sales })
           : null;
         if (hashed === 'materialUsage') setMaterialUsageVisited(true);
+        if (hashed === 'stainFormulas') setFormulasVisited(true);
         setCurrentScreen(hashed || (admin ? 'home' : 'list'));
       } else {
         setCurrentScreen('login');
@@ -676,6 +685,7 @@ export default function App() {
       ? screenFromWebHash(window.location.hash, { isAdmin: admin, isSales: sales })
       : null;
     if (hashed === 'materialUsage') setMaterialUsageVisited(true);
+    if (hashed === 'stainFormulas') setFormulasVisited(true);
     setCurrentScreen(hashed || (admin ? 'home' : 'list'));
   };
 
@@ -2171,17 +2181,8 @@ export default function App() {
           />
         );
       case 'stainFormulas':
-        if (isSales) return null;
-        return (
-          <StainFormulasScreen
-            userName={actorName}
-            isAdmin={isAdmin}
-            embeddedInShell={embeddedInShell}
-            formRefreshKey={formRefreshKey}
-            initialFormulaId={formulaFocusId}
-            onBack={() => navigateTo('home')}
-          />
-        );
+        // Kept mounted separately so the list loads once.
+        return null;
       case 'jobSearch':
         if (isSales) return null;
         return (
@@ -2272,6 +2273,7 @@ export default function App() {
 
   const isHomeScreen = currentScreen === 'home';
   const isMaterialUsageScreen = currentScreen === 'materialUsage';
+  const isFormulasScreen = currentScreen === 'stainFormulas';
   const dashboardKeepAlive =
     userName && embeddedInShell && !isSales ? (
       <KeepAlivePane active={isHomeScreen}>
@@ -2334,12 +2336,28 @@ export default function App() {
       </KeepAlivePane>
     ) : null;
 
+  const formulasKeepAlive =
+    userName && formulasVisited && !isSales ? (
+      <KeepAlivePane active={isFormulasScreen} fade={false}>
+        <StainFormulasScreen
+          userName={actorName}
+          isAdmin={isAdmin}
+          embeddedInShell
+          formRefreshKey={formRefreshKey}
+          initialFormulaId={formulaFocusId}
+          onBack={() => navigateTo('home')}
+        />
+      </KeepAlivePane>
+    ) : null;
+
   const mainContent = (
     <View style={styles.mainStack}>
       {dashboardKeepAlive}
       {materialUsageKeepAlive}
+      {formulasKeepAlive}
       {(!isHomeScreen || !dashboardKeepAlive) &&
-      (!isMaterialUsageScreen || !materialUsageKeepAlive) ? (
+      (!isMaterialUsageScreen || !materialUsageKeepAlive) &&
+      (!isFormulasScreen || !formulasKeepAlive) ? (
         <ScreenTransition
           screenKey={`${userName ? 'in' : 'out'}:${currentScreen}`}
         >

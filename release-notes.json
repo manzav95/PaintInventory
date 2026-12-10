@@ -1,9 +1,5 @@
 {
   "changes": [
-    "Phone has Home, Inventory, Usage, and Formulas tabs along the bottom.",
-    "Color chip preview matches the color book card and shows the name and number.",
-    "Custom color chips lead with the custom number, then the color name.",
-    "Custom inventory Alphabetical lists every custom color, including qty 0.",
-    "Closing an item keeps the item name instead of flashing Item."
+    "Formulas stays loaded when you leave and come back."
   ]
 }
