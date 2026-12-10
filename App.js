@@ -538,6 +538,10 @@ export default function App() {
       `;
       document.head.appendChild(style);
     }
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (meta && !String(meta.content || "").includes("viewport-fit")) {
+      meta.content = `${meta.content || "width=device-width, initial-scale=1"}, viewport-fit=cover`;
+    }
     return undefined;
   }, []);
 
@@ -2350,6 +2354,9 @@ export default function App() {
         isNarrowDesktop={isNarrowDesktop}
         showPersistentSidebar={showPersistentSidebar}
         title={getScreenTitle(currentScreen)}
+        currentScreen={currentScreen}
+        onNavigate={navigateTo}
+        isSales={isSales}
         userName={userName}
         drawerOpen={navDrawerOpen}
         onOpenDrawer={() => setNavDrawerOpen(true)}

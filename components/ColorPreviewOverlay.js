@@ -14,15 +14,89 @@ import { Text, useTheme } from "react-native-paper";
 import { fontFamily, layout as layoutTokens, radius } from "../theme/tokens";
 import { popupSurfaceColor } from "../utils/themeColors";
 import { useAppLayout } from "../utils/layout";
+import { CUSTOM_TYPES } from "../utils/customStacks";
 import StainGrain, { isStainType } from "./ui/StainGrain";
 
 const FLY_IN_MS = 360;
 const FLY_OUT_MS = 220;
 const FADE_MS = 200;
 const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
-const DEST = 280;
 const NAME_H = 58;
-const STAIN_NAME_H = 78;
+const CUSTOM_NAME_H = 76;
+const STAIN_EXTRA_H = 20;
+const BOOK_ASPECT = 1.3;
+
+function isCustomColorItem(item) {
+  return CUSTOM_TYPES.includes(String(item?.type || "").toLowerCase());
+}
+
+function customNumberTitle(item) {
+  const itemIdStr = item?.id != null ? String(item.id).trim() : "";
+  const itemName = String(item?.name || "").trim();
+  const externalCodeStr = String(item?.external_code || "").trim();
+  if (/^\d{1,5}$/.test(itemIdStr)) {
+    return `#${itemIdStr.padStart(4, "0")}`;
+  }
+  const fromName = itemName.match(/^#?(\d{1,5})\b/);
+  if (fromName) return `#${fromName[1].padStart(4, "0")}`;
+  if (/^\d{1,5}$/.test(externalCodeStr)) {
+    return `#${externalCodeStr.padStart(4, "0")}`;
+  }
+  if (itemIdStr) {
+    return itemIdStr.startsWith("#") ? itemIdStr : `#${itemIdStr}`;
+  }
+  return "";
+}
+
+function sameText(a, b) {
+  return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+}
+
+function previewCopy(item) {
+  const itemName = String(item?.name || "").trim();
+  const colorLabel = String(item?.color_label || "").trim();
+  const idStr = item?.id != null ? String(item.id) : "";
+  if (isCustomColorItem(item)) {
+    const code = customNumberTitle(item) || itemName || "Unnamed";
+    const colorName =
+      colorLabel && !sameText(colorLabel, code)
+        ? colorLabel
+        : itemName && !sameText(itemName, code)
+          ? itemName
+          : "";
+    const company =
+      colorLabel &&
+      itemName &&
+      !sameText(itemName, code) &&
+      !sameText(itemName, colorLabel)
+        ? itemName
+        : "";
+    return { title: code, colorName, company, idLine: "" };
+  }
+  return {
+    title: itemName || "Unnamed",
+    colorName: "",
+    company: "",
+    idLine: `ID: ${idStr || "—"}`,
+  };
+}
+
+function colorBookChipBox(winW, sidebarW, desktop) {
+  if (desktop) {
+    const pane = Math.max(0, winW - sidebarW);
+    // Shell pad + inventory page pad (both pagePadX) → color-book grid width
+    const contentW = Math.min(
+      layoutTokens.contentMaxWidth,
+      Math.max(0, pane - layoutTokens.pagePadX * 4),
+    );
+    const gridInner = Math.max(0, contentW - 32);
+    const width = (gridInner - 32) / 3;
+    return { width, height: width / BOOK_ASPECT };
+  }
+  // Phone: large preview, 20% under full content width.
+  const width = Math.max(0, winW - 32) * 0.8;
+  return { width, height: width / BOOK_ASPECT };
+}
 
 function prefersReducedMotion() {
   if (Platform.OS !== "web" || typeof window === "undefined" || !window.matchMedia) {
@@ -82,7 +156,7 @@ function clearLegacyBlurStyles() {
 export default function ColorPreviewOverlay({ item, origin, onClose }) {
   const theme = useTheme();
   const windowSize = useWindowDimensions();
-  const { showPersistentSidebar, isNarrowDesktop } = useAppLayout();
+  const { showPersistentSidebar, isNarrowDesktop, isDesktop } = useAppLayout();
   const winW =
     Platform.OS === "web" && typeof window !== "undefined"
       ? window.innerWidth
@@ -167,27 +241,37 @@ export default function ColorPreviewOverlay({ item, origin, onClose }) {
   if (!item) return null;
 
   const bgHex = item.hex_color || "#e0e0e0";
-  const name = item.name || "Unnamed";
+  const copy = previewCopy(item);
   const isStain = isStainType(item.type);
+  const isCustom = isCustomColorItem(item);
   const fill = popupSurfaceColor(theme);
   const sidebarW = showPersistentSidebar
     ? isNarrowDesktop
       ? layoutTokens.sidebarNarrowWidth
       : layoutTokens.sidebarWidth
     : 0;
-  const destSize = Math.min(DEST, Math.round((winW - sidebarW) * 0.86));
-  const destX = Math.round(sidebarW + (winW - sidebarW - destSize) / 2);
-  const destY = Math.round((winH - destSize) / 2);
-  const nameH = isStain ? STAIN_NAME_H : NAME_H;
-  const from = origin && origin.width > 1
-    ? origin
-    : {
-        x: destX,
-        y: destY,
-        width: destSize,
-        height: destSize,
-        radius: radius.lg,
-      };
+  const nameH =
+    (isCustom ? CUSTOM_NAME_H : NAME_H) + (isStain ? STAIN_EXTRA_H : 0);
+  const book = colorBookChipBox(winW, sidebarW, isDesktop);
+  const fromChip = origin && origin.width > 1 ? origin : null;
+  let destW = Math.round(book.width);
+  let destSwatchH = Math.round(book.height);
+  let destH = destSwatchH + nameH;
+  const maxH = Math.round(winH * 0.9);
+  if (destH > maxH && destH > 0) {
+    const scale = maxH / destH;
+    destW = Math.round(destW * scale);
+    destH = maxH;
+  }
+  const destX = Math.round(sidebarW + (winW - sidebarW - destW) / 2);
+  const destY = Math.round((winH - destH) / 2);
+  const from = fromChip || {
+    x: destX,
+    y: destY,
+    width: destW,
+    height: destH,
+    radius: radius.lg,
+  };
   const startRadius = from.radius != null ? from.radius : 8;
 
   const cardStyle = {
@@ -202,11 +286,11 @@ export default function ColorPreviewOverlay({ item, origin, onClose }) {
     }),
     width: progress.interpolate({
       inputRange: [0, 1],
-      outputRange: [from.width, destSize],
+      outputRange: [from.width, destW],
     }),
     height: progress.interpolate({
       inputRange: [0, 1],
-      outputRange: [from.height, destSize],
+      outputRange: [from.height, destH],
     }),
     borderRadius: progress.interpolate({
       inputRange: [0, 1],
@@ -250,14 +334,32 @@ export default function ColorPreviewOverlay({ item, origin, onClose }) {
           style={[styles.name, { color: theme.colors.onSurface }]}
           numberOfLines={2}
         >
-          {name}
+          {copy.title}
         </Text>
-        <Text
-          style={[styles.id, { color: theme.colors.onSurfaceVariant }]}
-          numberOfLines={1}
-        >
-          ID: {item.id != null ? String(item.id) : "—"}
-        </Text>
+        {copy.colorName ? (
+          <Text
+            style={[styles.sub, { color: theme.colors.onSurfaceVariant }]}
+            numberOfLines={1}
+          >
+            {copy.colorName}
+          </Text>
+        ) : null}
+        {copy.company ? (
+          <Text
+            style={[styles.company, { color: theme.colors.onSurfaceVariant }]}
+            numberOfLines={1}
+          >
+            {copy.company}
+          </Text>
+        ) : null}
+        {copy.idLine ? (
+          <Text
+            style={[styles.id, { color: theme.colors.onSurfaceVariant }]}
+            numberOfLines={1}
+          >
+            {copy.idLine}
+          </Text>
+        ) : null}
         {isStain ? (
           <Text
             style={[styles.stainNote, { color: theme.colors.onSurfaceVariant }]}
@@ -397,9 +499,19 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
   },
+  sub: {
+    fontSize: 13,
+    fontWeight: "400",
+    marginTop: 2,
+  },
   id: {
     fontSize: 13,
     fontFamily: fontFamily.mono,
+    marginTop: 2,
+  },
+  company: {
+    fontSize: 11,
+    fontWeight: "400",
     marginTop: 2,
   },
   stainNote: {

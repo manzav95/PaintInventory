@@ -10,6 +10,8 @@ import { Text, useTheme } from "react-native-paper";
 import { subscribeToasts } from "../utils/showToast";
 import { MOTION, SPRING_EASING } from "../utils/motionSprings";
 import { colors } from "../theme/tokens";
+import { useAppLayout } from "../utils/layout";
+import { MOBILE_TAB_BAR_BODY } from "./MobileTabBar";
 
 const useNative = Platform.OS !== "web";
 
@@ -126,10 +128,32 @@ export default function ToastHost() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const { showPersistentSidebar } = useAppLayout();
   if (!toasts.length) return null;
+  const aboveTabBar = !showPersistentSidebar;
+  const hostBottom = aboveTabBar
+    ? Platform.OS === "web"
+      ? undefined
+      : 16 + MOBILE_TAB_BAR_BODY
+    : Platform.OS === "web"
+      ? 28
+      : 40;
 
   return (
-    <View style={[styles.host, { pointerEvents: "box-none" }]}>
+    <View
+      style={[
+        styles.host,
+        {
+          pointerEvents: "box-none",
+          bottom: hostBottom,
+          ...(aboveTabBar && Platform.OS === "web"
+            ? {
+                bottom: `calc(16px + ${MOBILE_TAB_BAR_BODY}px + env(safe-area-inset-bottom, 0px))`,
+              }
+            : null),
+        },
+      ]}
+    >
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} onDone={remove} />
       ))}
@@ -142,7 +166,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: Platform.OS === "web" ? 28 : 40,
     alignItems: "center",
     zIndex: 9999,
     elevation: 24,

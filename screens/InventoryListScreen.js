@@ -1203,8 +1203,12 @@ export default function InventoryListScreen({
         return false;
       if (bookFilter === "custom" && !CUSTOM_TYPES.includes(itemType))
         return false;
-      // Custom list: in-stock designated stacks only. Search still shows empty / no location.
-      if (CUSTOM_TYPES.includes(itemType) && !trimmedSearch) {
+      // Stacks stay in-stock and located. Alphabetical lists every custom color, including qty 0.
+      if (
+        CUSTOM_TYPES.includes(itemType) &&
+        !trimmedSearch &&
+        effectiveCustomOrderMode !== "name"
+      ) {
         if (qty <= 0) return false;
         if (!customHasDesignatedSpot(item)) return false;
       }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   StyleSheet,
@@ -76,6 +76,10 @@ export default function ItemActionPopover({
   const [addingJob, setAddingJob] = useState(false);
   const [addJobError, setAddJobError] = useState("");
   const panelFill = popupSurfaceColor(theme);
+  const heldName = useRef("");
+  if (itemName) heldName.current = String(itemName);
+  const sheetTitle =
+    view === "jobs" ? "Related jobs" : heldName.current || itemName || "Item";
 
   useEffect(() => {
     if (visible) {
@@ -155,7 +159,6 @@ export default function ItemActionPopover({
   ]);
 
   const close = () => {
-    setView("menu");
     setJobDraft("");
     setAddJobError("");
     onClose?.();
@@ -339,7 +342,7 @@ export default function ItemActionPopover({
       <AppSheet
         visible={visible}
         onDismiss={close}
-        title={view === "jobs" ? "Related jobs" : itemName || "Item"}
+        title={sheetTitle}
         keyboard={view === "jobs" && allowAddJobs}
       >
         {view === "jobs" ? (
@@ -435,7 +438,7 @@ export default function ItemActionPopover({
                 style={[styles.title, { color: theme.colors.onSurface }]}
                 numberOfLines={1}
               >
-                {view === "jobs" ? "Related jobs" : itemName || "Item"}
+                {sheetTitle}
               </Text>
               <IconButton
                 icon="close"

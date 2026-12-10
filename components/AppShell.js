@@ -13,8 +13,34 @@ import { useAppLayout } from "../utils/layout";
 import UserMenuAvatar from "./UserMenuAvatar";
 import BrandLogo from "./BrandLogo";
 import PullToRefresh from "./PullToRefresh";
+import MobileTabBar from "./MobileTabBar";
 
 const DRAWER_MS = 200;
+
+function hostNode(node) {
+  if (!node) return null;
+  if (typeof node.getBoundingClientRect === "function") return node;
+  if (typeof node.getNode === "function") {
+    try {
+      const n = node.getNode();
+      if (n && typeof n.getBoundingClientRect === "function") return n;
+    } catch {
+      /* ignore */
+    }
+  }
+  return node._nativeNode || null;
+}
+
+function scrollMainToTop(node) {
+  const root = hostNode(node);
+  if (!root || typeof root.querySelectorAll !== "function") return;
+  if (root.scrollTop > 0) root.scrollTop = 0;
+  const all = root.querySelectorAll("*");
+  for (let i = 0; i < all.length; i += 1) {
+    const el = all[i];
+    if (el && el.scrollTop > 0) el.scrollTop = 0;
+  }
+}
 const isWeb = Platform.OS === "web";
 const useNativeDriver = Platform.OS !== "web";
 
@@ -48,12 +74,17 @@ export default function AppShell({
   notifications,
   /** Optional controls rendered in the top bar immediately before Refresh (desktop). */
   topBarExtras = null,
+  currentScreen = "",
+  onNavigate,
+  isSales = false,
   /** Optional full-width status strip under the top bar (e.g. background jobs). */
   statusBanner = null,
 }) {
   const theme = useTheme();
   const { enablePullToRefresh } = useAppLayout();
   const mobile = !showPersistentSidebar;
+  const showTabBar = mobile && !isSales;
+  const mainHostRef = useRef(null);
   const usePullToRefresh = enablePullToRefresh && !disablePullToRefresh;
   const showRefreshButton = !enablePullToRefresh;
   const sidebarBg = colors.dark.sidebar;
@@ -309,24 +340,37 @@ export default function AppShell({
             <View style={styles.statusBannerSlot}>{statusBanner}</View>
           ) : null}
 
-          <PullToRefresh
-            style={[
-              styles.webMain,
-              isNarrowDesktop && styles.webMainNarrow,
-              mobile && styles.webMainMobile,
-              lockMainScroll && styles.webMainLocked,
-            ]}
-            contentStyle={
-              mobile || lockMainScroll
-                ? styles.webMainScrollMobile
-                : styles.webMainScroll
-            }
-            refreshing={isRefreshing}
-            onRefresh={onRefresh}
-            disabled={drawerOpen || !usePullToRefresh}
+          <View
+            ref={mainHostRef}
+            collapsable={false}
+            style={styles.mainHost}
           >
-            {children}
-          </PullToRefresh>
+            <PullToRefresh
+              style={[
+                styles.webMain,
+                isNarrowDesktop && styles.webMainNarrow,
+                mobile && styles.webMainMobile,
+                lockMainScroll && styles.webMainLocked,
+              ]}
+              contentStyle={
+                mobile || lockMainScroll
+                  ? styles.webMainScrollMobile
+                  : styles.webMainScroll
+              }
+              refreshing={isRefreshing}
+              onRefresh={onRefresh}
+              disabled={drawerOpen || !usePullToRefresh}
+            >
+              {children}
+            </PullToRefresh>
+          </View>
+          {showTabBar ? (
+            <MobileTabBar
+              currentScreen={currentScreen}
+              onNavigate={onNavigate}
+              onReselect={() => scrollMainToTop(mainHostRef.current)}
+            />
+          ) : null}
         </View>
       </View>
 
@@ -443,6 +487,11 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: 0,
     overflow: "hidden",
+  },
+  mainHost: {
+    flex: 1,
+    minHeight: 0,
+    minWidth: 0,
   },
   topBar: {
     flexDirection: "row",
