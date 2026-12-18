@@ -1,0 +1,148 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const {
+  parseMaster,
+  linkedOrders,
+  sampleEligible,
+} = require("../server/finishingSchedule");
+const { registerFinishing, sampleKey } = require("../server/finishingRoutes");
+const { plan, paintStatus } = require("../utils/finishingPlan");
+
+const base = {
+  job: "45640",
+  part: "R",
+  day: 0,
+  start: "2026-12-22",
+  material: "Alder",
+  codes: ["1348"],
+  qa: [0, null, 0],
+};
+test("paint matches require a color and exact job, including job part", () => {
+  const line = {
+    item_name: "Custom 4450",
+    job_name: "45640-R",
+    quantity: 3,
+    received_quantity: 3,
+    po_number: "1",
+  };
+  const lines = [
+    line,
+    { ...line, job_name: "45640-B" },
+    { ...line, item_name: "44501" },
+    { ...line, job_name: "145640" },
+  ];
+  const matches = linkedOrders(base, "4450", lines);
+  assert.equal(matches.length, 1);
+  assert.equal(paintStatus(matches), "Received");
+  assert.equal(paintStatus([]), "No linked PO");
+  assert.equal(
+    paintStatus([...matches, { quantity: 3, received: 2 }]),
+    "Ordered · pending",
+  );
+  assert.equal(
+    linkedOrders(
+      { ...base, job: "106864", parent: "45640-R", work: true },
+      "4450",
+      lines,
+    ).length,
+    1,
+  );
+});
+test("Day 4 and carryover require unfinished QA; work orders separate", () => {
+  const q = plan([
+    { ...base, day: 4 },
+    { ...base, day: 4, qa: [100, null, 100] },
+    { ...base, day: 6 },
+    { ...base, day: 3, qa: [100, 0, null] },
+    { ...base, day: 1, work: true },
+    { ...base, job: "999" },
+    { ...base, day: -1 },
+  ]);
+  for (const rows of Object.values(q)) assert.equal(rows.length, 1);
+});
+test("admin alerts and shared sample state exclude WOs, 999s and future jobs", async () => {
+  const jobs = [
+    base,
+    { ...base, job: "999" },
+    { ...base, work: true, job: "106864" },
+    { ...base, job: "63738", day: -2 },
+  ];
+  assert.deepEqual(jobs.map(sampleEligible), [true, false, false, false]);
+  const date = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/Los_Angeles",
+  });
+  let saved = [];
+  const pool = {
+    async query(sql, args) {
+      if (sql.includes("SELECT * FROM finishing_master"))
+        return { rows: [{ jobs, report_date: date }] };
+      if (sql.includes("SELECT * FROM finishing_samples"))
+        return { rows: saved };
+      if (sql.includes("INSERT INTO finishing_samples"))
+        saved = [{ sample_key: args[0], completed_at: "2026-12-17" }];
+      if (sql.includes("DELETE FROM finishing_samples")) saved = [];
+      return { rows: [] };
+    },
+  };
+  let get, put;
+  registerFinishing(
+    {
+      use() {},
+      get(_, fn) {
+        get = fn;
+      },
+      put(_, fn) {
+        put = fn;
+      },
+    },
+    { pool },
+    async () => ({ date, rows: jobs }),
+  );
+  const req = {
+    finisher: { role: "admin", userName: "demo" },
+    query: { alerts: "1" },
+  };
+  let result;
+  const res = {
+    json(v) {
+      result = v;
+    },
+    status(n) {
+      this.code = n;
+      return this;
+    },
+  };
+  await get(req, res);
+  assert.deepEqual(result.codes, ["1348"]);
+  for (const row of jobs.slice(1)) {
+    await put(
+      { ...req, body: { key: sampleKey(row, "1348"), done: true } },
+      res,
+    );
+    assert.equal(res.code, 409);
+    assert.equal(saved.length, 0);
+  }
+  for (const done of [true, false]) {
+    await put({ ...req, body: { key: sampleKey(base, "1348"), done } }, res);
+    await get(req, res);
+    assert.equal(result.codes.length, done ? 0 : 1);
+  }
+});
+if (process.argv[2])
+  test("December 17 master reconciles all four pages", async () => {
+    const { date, rows } = await parseMaster(
+      require("fs").readFileSync(process.argv[2]),
+    );
+    assert.equal(date, "2026-12-17");
+    assert.equal(rows.length, 87);
+    assert.equal(
+      rows.reduce((n, r) => n + r.lf, 0),
+      3764,
+    );
+    assert.equal(rows.filter((r) => r.codes.length).length, 23);
+    assert.deepEqual(rows.find((r) => r.job === "63732").qa, [57, 100, 0]);
+    assert.equal(rows.find((r) => r.job === "63734").start, "2026-12-16");
+    assert.equal(rows.find((r) => r.job === "63738").day, -2);
+    assert.equal(rows.find((r) => r.job === "45648").codes[0], "4471");
+    assert.equal(plan(rows).work.length, 16);
+  });
