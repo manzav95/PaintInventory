@@ -1,3 +1,6 @@
 {
-  "changes": ["admin Prepare finishing schedule import and shared sample tracking."]
+  "changes": [
+    "Open Finishing from the menu for estimated daily colors, custom paint orders and stain samples.",
+    "Mark a stain sample made or reopen it from Completed."
+  ]
 }

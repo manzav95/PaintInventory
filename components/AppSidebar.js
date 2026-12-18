@@ -209,6 +209,12 @@ export default function AppSidebar({
             onPress={() => onNavigate("wasteTracking")}
           />
           <NavButton
+            label="Finishing"
+            icon="format-paint"
+            active={currentScreen === "finishing"}
+            onPress={() => onNavigate("finishing")}
+          />
+          <NavButton
             label="Lineup"
             icon="clipboard-list-outline"
             active={currentScreen === "lineup"}

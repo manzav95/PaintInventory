@@ -69,6 +69,8 @@ import CheckInOutScreen from './screens/CheckInOutScreen';
 import MaterialUsageScreen from './screens/MaterialUsageScreen';
 import WasteTrackingScreen from './screens/WasteTrackingScreen';
 import LineupScreen from './screens/LineupScreen';
+import FinishingScreen from './screens/FinishingScreen';
+import { useSampleAlert } from './services/finishing';
 import JobSearchScreen from './screens/JobSearchScreen';
 import DataSheetsScreen from './screens/DataSheetsScreen';
 import ReportsScreen from './screens/ReportsScreen';
@@ -111,6 +113,7 @@ const WEB_SCREEN_HASH = {
   stockPlanning: '/stock',
   orders: '/orders',
   stainFormulas: '/stain-formulas',
+  finishing: '/finishing',
   jobSearch: '/job-search',
   dataSheets: '/data-sheets',
   messages: '/messages',
@@ -132,6 +135,7 @@ const WEB_HASH_SCREEN = {
   '/stock': 'stockPlanning',
   '/orders': 'orders',
   '/stain-formulas': 'stainFormulas',
+  '/finishing': 'finishing',
   '/job-search': 'jobSearch',
   '/data-sheets': 'dataSheets',
   '/messages': 'messages',
@@ -214,6 +218,8 @@ export default function App() {
       layout: showPersistentSidebar ? 'desktop' : 'compact',
     });
   }, [isWeb, sessionReady, userName, currentScreen, previewStandardView, updateRequired, isAdmin, isSales, showPersistentSidebar]);
+  const [finishTab, setFinishTab] = useState('Today');
+  const sampleAlerts = useSampleAlert(userName, sessionReady && isAdmin && currentScreen !== 'finishing');
   const actorName = isAdminAccount(userName) ? 'Admin' : (userName || 'unknown');
   const [pendingFeedbackCount, setPendingFeedbackCount] = useState(0);
   const [userMessageCount, setUserMessageCount] = useState(0);
@@ -378,6 +384,7 @@ export default function App() {
 
   const navigateTo = (screen, options = {}) => {
     setNavDrawerOpen(false);
+    if (screen === 'finishing') setFinishTab(options.finishTab || 'Today');
     if (isSales && !salesCanOpenScreen(screen)) {
       return;
     }
@@ -478,6 +485,7 @@ export default function App() {
         placeOrder: 'Place Order',
         stockPlanning: 'Stock & week order',
         stainFormulas: 'Formulas',
+        finishing: 'Finishing',
         jobSearch: 'Job search',
         dataSheets: 'Data sheets',
         messages: 'Messages',
@@ -2192,6 +2200,11 @@ export default function App() {
       case 'stainFormulas':
         // Kept mounted separately so the list loads once.
         return null;
+      case 'finishing':
+        return isSales ? null : (
+          <FinishingScreen initialTab={finishTab} refreshKey={dataRefreshKey}
+            onFormula={(formulaFocusId) => navigateTo('stainFormulas', { formulaFocusId })} />
+        );
       case 'jobSearch':
         if (isSales) return null;
         return (
@@ -2400,7 +2413,15 @@ export default function App() {
         }
         lockMainScroll={currentScreen === 'settings' && isWebDesktop}
         statusBanner={
-          hexBackfillJob ? (
+          isAdmin && sampleAlerts.length && currentScreen !== 'finishing' ? (
+            <TouchableOpacity accessibilityRole="button"
+              style={{ backgroundColor: '#FFE7AC', padding: 12 }}
+              onPress={() => navigateTo('finishing', { finishTab: 'Stains' })}>
+              <Text style={{ color: '#462F08', fontWeight: '700', textAlign: 'center' }}>
+                Day 0 · Make stain samples for {sampleAlerts.join(', ')}  ›
+              </Text>
+            </TouchableOpacity>
+          ) : hexBackfillJob ? (
             <HexBackfillBanner
               job={hexBackfillJob}
               onDismiss={() => setHexBackfillJob(null)}

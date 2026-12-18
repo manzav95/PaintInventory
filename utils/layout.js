@@ -18,6 +18,7 @@ export const SCREEN_TITLES = {
   stockPlanning: "Stock & week order",
   materialUsage: "Material Usage",
   wasteTracking: "Waste Tracking",
+  finishing: "Finishing",
   lineup: "Lineup",
   reports: "Reports",
   overview: "Overview",
