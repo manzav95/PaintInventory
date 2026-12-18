@@ -50,6 +50,7 @@ function stackToastLabel(location) {
   const m = loc.toUpperCase().match(/(?:^C-|^CUSTOM-)?([A-Z])$/);
   return m?.[1] ? m[1] : loc;
 }
+import { trackScreen } from './services/usage';
 import DashboardScreen from './screens/DashboardScreen';
 import ScanScreen from './screens/ScanScreen';
 import QRScanScreen from './screens/QRScanScreen';
@@ -205,6 +206,14 @@ export default function App() {
   /** Admin can preview the standard-user UI without signing out. */
   const [previewStandardView, setPreviewStandardView] = useState(false);
   const isAdmin = isAdminUser && !previewStandardView;
+  useEffect(() => {
+    if (!isWeb || !sessionReady || !userName || currentScreen === 'login' || previewStandardView || updateRequired) return;
+    return trackScreen(userName, {
+      screen: currentScreen,
+      role: isAdmin ? 'admin' : isSales ? 'sales' : 'standard',
+      layout: showPersistentSidebar ? 'desktop' : 'compact',
+    });
+  }, [isWeb, sessionReady, userName, currentScreen, previewStandardView, updateRequired, isAdmin, isSales, showPersistentSidebar]);
   const actorName = isAdminAccount(userName) ? 'Admin' : (userName || 'unknown');
   const [pendingFeedbackCount, setPendingFeedbackCount] = useState(0);
   const [userMessageCount, setUserMessageCount] = useState(0);

@@ -214,6 +214,7 @@ export default function AppShell({
             <IconButton
               icon="refresh"
               size={22}
+              testID="usage_refresh!"
               onPress={onRefresh}
               disabled={isRefreshing}
               iconColor={iconColor}
@@ -313,6 +314,7 @@ export default function AppShell({
                 <IconButton
                   icon="menu"
                   size={24}
+                  testID="usage_open_navigation!"
                   onPress={onOpenDrawer}
                   iconColor={theme.colors.onBackground}
                   accessibilityLabel="Open navigation"

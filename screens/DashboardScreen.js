@@ -1243,6 +1243,7 @@ export default function DashboardScreen({
     if (!hasMore) return null;
     return (
       <Pressable
+        testID="usage_history_more!"
         onPress={() => setHistoryExtraPages((p) => p + 1)}
         style={styles.viewMoreHistoryBtn}
         accessibilityRole="button"
@@ -1787,6 +1788,7 @@ export default function DashboardScreen({
               mode="contained"
               icon="clipboard-text-search"
               compact
+              testID="usage_overview!"
               onPress={onOpenOverview}
             >
               Overview
@@ -1814,6 +1816,7 @@ export default function DashboardScreen({
           <View style={styles.quickActionsRow}>
             {onOpenInventory ? (
               <Pressable
+                testID="usage_quick_inventory!"
                 onPress={onOpenInventory}
                 style={[
                   styles.quickAction,
@@ -1841,6 +1844,7 @@ export default function DashboardScreen({
             ) : null}
             {showCheckInOutNav && onOpenCheckInOut ? (
               <Pressable
+                testID="usage_quick_check!"
                 onPress={onOpenCheckInOut}
                 style={[styles.quickAction, surfaceCardStyle]}
                 accessibilityRole="button"
@@ -1864,6 +1868,7 @@ export default function DashboardScreen({
             ) : null}
             {onOpenMaterialUsage ? (
               <Pressable
+                testID="usage_quick_usage!"
                 onPress={onOpenMaterialUsage}
                 style={[styles.quickAction, surfaceCardStyle]}
                 accessibilityRole="button"
@@ -1887,6 +1892,7 @@ export default function DashboardScreen({
             ) : null}
             {onOpenWasteTracking ? (
               <Pressable
+                testID="usage_quick_waste!"
                 onPress={onOpenWasteTracking}
                 style={[styles.quickAction, surfaceCardStyle]}
                 accessibilityRole="button"
@@ -1910,6 +1916,7 @@ export default function DashboardScreen({
             ) : null}
             {onOpenLineup ? (
               <Pressable
+                testID="usage_quick_lineup!"
                 onPress={onOpenLineup}
                 style={[styles.quickAction, surfaceCardStyle]}
                 accessibilityRole="button"
@@ -1949,6 +1956,7 @@ export default function DashboardScreen({
             {lowStockCount > 0 ? (
               <View ref={lowStockChipRef} collapsable={false} style={{ flexGrow: 1 }}>
                 <Pressable
+                  testID="usage_low_stock!"
                   onPress={() =>
                     openAttentionPanel("lowStock", lowStockChipRef)
                   }
@@ -1976,6 +1984,7 @@ export default function DashboardScreen({
             {recycleDueCount > 0 ? (
               <View ref={recycleChipRef} collapsable={false} style={{ flexGrow: 1 }}>
                 <Pressable
+                  testID="usage_recycle_due!"
                   onPress={() =>
                     openAttentionPanel("recycle", recycleChipRef)
                   }
@@ -2522,6 +2531,7 @@ export default function DashboardScreen({
                       <AppButton
                         mode={shiftFilter === "day" ? "contained" : "outlined"}
                         compact
+                        testID="usage_day_shift!"
                         onPress={() =>
                           setShiftFilter((f) => (f === "day" ? null : "day"))
                         }
@@ -2536,6 +2546,7 @@ export default function DashboardScreen({
                           shiftFilter === "swing" ? "contained" : "outlined"
                         }
                         compact
+                        testID="usage_swing_shift!"
                         onPress={() =>
                           setShiftFilter((f) => (f === "swing" ? null : "swing"))
                         }
@@ -2549,6 +2560,7 @@ export default function DashboardScreen({
                     <AppButton
                       mode={reducedHistory ? "contained" : "outlined"}
                       compact
+                      testID="usage_history_density!"
                       onPress={() => setReducedHistory((p) => !p)}
                       style={styles.historyToggleBtn}
                       contentStyle={styles.historyToggleContent}
@@ -2600,6 +2612,7 @@ export default function DashboardScreen({
                   <AppEmptyState title="No transactions found" />
                   {isAdmin && hasMoreHistory ? (
                     <Pressable
+                      testID="usage_more_weeks!"
                       onPress={() => setHistoryWeeksShown((w) => w + 2)}
                       hitSlop={8}
                       style={styles.showMoreHistoryLink}
@@ -2714,6 +2727,7 @@ export default function DashboardScreen({
                               <DataTable.Cell style={styles.userCell}>
                                 {isAdmin ? (
                                   <Pressable
+                                    testID="usage_history_user!"
                                     onPress={() => handleUserPress(log)}
                                     hitSlop={6}
                                   >
@@ -2783,6 +2797,7 @@ export default function DashboardScreen({
                               <DataTable.Cell style={styles.colorCell}>
                                 {isAdmin && onItemSelect ? (
                                   <Pressable
+                                    testID="usage_history_item!"
                                     onPress={() => handleItemPress(log)}
                                     hitSlop={6}
                                   >
@@ -2832,6 +2847,7 @@ export default function DashboardScreen({
                   </ScrollView>
                   {isAdmin && hasMoreHistory ? (
                     <Pressable
+                      testID="usage_more_weeks!"
                       onPress={() => setHistoryWeeksShown((w) => w + 2)}
                       hitSlop={8}
                       style={styles.showMoreHistoryLink}

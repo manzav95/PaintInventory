@@ -43,6 +43,7 @@ function NavButton({ label, icon, onPress, active, badgeCount = 0 }) {
       <View style={styles.navButtonWrap}>
         <AppButton
           mode="text"
+          testID={`usage_nav_${label.toLowerCase().replace(/[^a-z]+/g, "_")}!`}
           onPress={onPress}
           onPressIn={onPressIn}
           onPressOut={onPressOut}
