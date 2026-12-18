@@ -1,5 +1,3 @@
 {
-  "changes": [
-    "To improve Home, the web app now sends screen visits, time on screen and Home button activity to PostHog under a coded account ID. It doesn’t record your screen or what you type."
-  ]
+  "changes": []
 }
