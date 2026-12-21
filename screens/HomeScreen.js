@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useMemo, useState, useEffect } from "react";
 import {
   View,
@@ -417,50 +418,8 @@ export default function HomeScreen({
             </AppButton>
           </View>
         )}
-        {(!useCachedAudit && (!auditLogsLoaded || auditLogsLoading)) ? (
-          [0, 1, 2, 3].map((i) => (
-            <View
-              key={`placeholder-${i}`}
-              style={[
-                styles.transactionRow,
-                {
-                  backgroundColor: nestedSurfaceColor(theme),
-                  borderColor: theme.colors.outlineVariant,
-                },
-              ]}
-            >
-              <View style={styles.transactionLeftCol}>
-                <Text
-                  style={[styles.transactionDateTime, styles.placeholderText]}
-                >
-                  —
-                </Text>
-                <Text style={[styles.transactionUser, styles.placeholderText]}>
-                  —
-                </Text>
-              </View>
-              <View
-                style={[styles.transactionActionCol, styles.placeholderAction]}
-              >
-                <Text
-                  style={[styles.transactionActionText, styles.placeholderText]}
-                >
-                  —
-                </Text>
-              </View>
-              <View style={styles.transactionQtyCol}>
-                <Text style={[styles.transactionQty, styles.placeholderText]}>
-                  —
-                </Text>
-              </View>
-              <Text
-                style={[styles.transactionColor, styles.placeholderText]}
-                numberOfLines={2}
-              >
-                —
-              </Text>
-            </View>
-          ))
+        {!useCachedAudit && auditLogsLoading && !auditLogsLoaded ? (
+          <SkeletonRows kind="history" count={4} />
         ) : transactionLogsByDay.length === 0 ? (
           <>
             <AppEmptyState
@@ -852,17 +811,7 @@ export default function HomeScreen({
       >
         <View style={styles.content}>
           {!inventoryLoaded && (
-            <View style={styles.alertsLoadingRow}>
-              <ActivityIndicator size="small" color={theme.colors.primary} />
-              <Text
-                style={[
-                  styles.alertsLoadingText,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                Loading inventory…
-              </Text>
-            </View>
+            <SkeletonRows kind="inventory"/>
           )}
           {isDesktop ? (
             <>{actionButtons}</>

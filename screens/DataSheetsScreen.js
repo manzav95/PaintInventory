@@ -1,3 +1,4 @@
+import SkeletonBlock, { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -53,6 +54,7 @@ export default function DataSheetsScreen({
 }) {
   const theme = useTheme();
   const { isMobilePortrait } = useAppLayout();
+  const [summaryReady,setSummaryReady]=useState(false);
   const [counts, setCounts] = useState({});
   const [extras, setExtras] = useState([]);
   const [linkedItems, setLinkedItems] = useState([]);
@@ -81,9 +83,9 @@ export default function DataSheetsScreen({
       setExtras(data.extras || []);
       setLinkedItems(data.items || []);
     } catch {
-      setCounts({});
-      setExtras([]);
-      setLinkedItems([]);
+      // Keep a previous summary usable if a background update fails.
+    } finally {
+      setSummaryReady(true);
     }
   }, []);
 
@@ -222,7 +224,7 @@ export default function DataSheetsScreen({
       >
         {label}
       </Text>
-      <Text
+      {!summaryReady ? <SkeletonBlock height={13} width="62%"/> : <Text
         style={[
           styles.chipMeta,
           {
@@ -234,7 +236,7 @@ export default function DataSheetsScreen({
         numberOfLines={1}
       >
         {countLine(meta)}
-      </Text>
+      </Text>}
     </Pressable>
   );
 
@@ -385,7 +387,7 @@ export default function DataSheetsScreen({
                 }),
             ),
           )}
-          {!extras.length && !linkedItems.length ? (
+          {!summaryReady ? <SkeletonRows count={2}/> : !extras.length && !linkedItems.length ? (
             <Text
               style={[styles.empty, { color: theme.colors.onSurfaceVariant }]}
             >

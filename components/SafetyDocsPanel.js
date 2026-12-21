@@ -1,3 +1,4 @@
+import { SkeletonRows } from "./SkeletonBlock";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   View,
@@ -9,7 +10,7 @@ import {
   ScrollView,
   useWindowDimensions,
 } from "react-native";
-import { Text, useTheme, ActivityIndicator, Menu } from "react-native-paper";
+import { Text, useTheme, Menu } from "react-native-paper";
 import AppButton from "./ui/AppButton";
 import AppSheet from "./ui/AppSheet";
 import SwipeableRow from "./ui/SwipeableRow";
@@ -144,7 +145,7 @@ export default function SafetyDocsPanel({
   const isType = scope === "type";
   const [type, setType] = useState(itemType || "paint");
   const [files, setFiles] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [busyKind, setBusyKind] = useState("");
   const [preview, setPreview] = useState(null);
   const [hoverKind, setHoverKind] = useState("");
@@ -373,7 +374,7 @@ export default function SafetyDocsPanel({
       ) : null}
 
       {loading ? (
-        <ActivityIndicator style={{ marginVertical: 12 }} />
+        <SkeletonRows count={2} kind="list"/>
       ) : (
         KINDS.map((meta) => {
           const list = filesForKind(files, meta.key);

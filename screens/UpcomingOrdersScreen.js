@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   View,
@@ -17,7 +18,6 @@ import {
   useTheme,
   IconButton,
   TextInput,
-  ActivityIndicator,
 } from "react-native-paper";
 import AppButton from "../components/ui/AppButton";
 import DateField from "../components/DateField";
@@ -1609,19 +1609,7 @@ export default function UpcomingOrdersScreen({
         )}
 
         {showBlockingLoad ? (
-          <View style={styles.centered}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
-            {ordersLoading && (
-              <Text
-                style={[
-                  styles.loadingHint,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                Loading purchase orders…
-              </Text>
-            )}
-          </View>
+          <SkeletonRows kind="card" label="Loading purchase orders"/>
         ) : !showForm ? (
           <>
             {(() => {

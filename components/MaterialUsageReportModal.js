@@ -1,3 +1,4 @@
+import { SkeletonRows } from "./SkeletonBlock";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   View,
@@ -10,7 +11,6 @@ import {
   Text,
   Card,
   useTheme,
-  ActivityIndicator,
   IconButton,
 } from "react-native-paper";
 import AppButton from "./ui/AppButton";
@@ -235,7 +235,7 @@ export default function MaterialUsageReportModal({
             contentContainerStyle={styles.scrollContent}
           >
             {loading && !report ? (
-              <ActivityIndicator style={styles.loader} />
+              <SkeletonRows count={2} kind="card"/>
             ) : error ? (
               <Text style={{ color: theme.colors.error }}>{error}</Text>
             ) : !report ? (

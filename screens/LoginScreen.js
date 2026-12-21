@@ -1,3 +1,4 @@
+import SkeletonBlock from "../components/SkeletonBlock";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import {
   View,
@@ -11,7 +12,6 @@ import {
   TextInput,
   useTheme,
   Text,
-  ActivityIndicator,
 } from "react-native-paper";
 import AppButton from "../components/ui/AppButton";
 import FadeIn from "../components/FadeIn";
@@ -428,9 +428,7 @@ export default function LoginScreen({ onLogin }) {
                   </AppText>
 
                   {usersLoading ? (
-                    <View style={styles.loadingRow}>
-                      <ActivityIndicator />
-                    </View>
+                    <SkeletonBlock height={54} borderRadius={10}/>
                   ) : (
                     <View style={styles.nameFieldWrap}>
                       <TextInput

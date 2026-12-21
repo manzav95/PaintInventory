@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -492,8 +493,8 @@ export default function StockPlanningScreen({
               </Text>
             </View>
 
-            {loadingStock ? (
-              <ActivityIndicator style={{ marginTop: 24 }} />
+            {loadingStock && !estimates.length ? (
+              <SkeletonRows count={5} kind="inventory"/>
             ) : filteredEstimates.length === 0 ? (
               <Text
                 style={[

@@ -1,3 +1,4 @@
+import { SkeletonRows } from "./SkeletonBlock";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -13,7 +14,6 @@ import {
   IconButton,
   Divider,
   useTheme,
-  ActivityIndicator,
 } from "react-native-paper";
 import AppButton from "./ui/AppButton";
 import AppSheet, { SheetChoiceRow } from "./ui/AppSheet";
@@ -246,7 +246,7 @@ export default function ItemDataSheetsPopover({
   const pickedList = filesForKind(pickedKind);
 
   const menuBody = loading ? (
-    <ActivityIndicator style={{ marginVertical: 16 }} />
+    <SkeletonRows count={2} kind="list"/>
   ) : view === "files" ? (
     <View>
       {pickedList.map((file, idx) => (

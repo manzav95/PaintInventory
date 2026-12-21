@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   View,
@@ -21,7 +22,6 @@ import AppButton from "../components/ui/AppButton";
 import PageHeader from "../components/PageHeader";
 import ShakeView from "../components/ShakeView";
 import ScrollFrame from "../components/ScrollFrame";
-import { SkeletonStack } from "../components/SkeletonBlock";
 import { AppEmptyState, AppText } from "../components/ui";
 import showToast from "../utils/showToast";
 import { displayUserName } from "../utils/displayUserName";
@@ -597,8 +597,8 @@ export default function LineupScreen({
           Current lineup
         </Text>
 
-        {loading ? (
-          <SkeletonStack lines={4} style={{ marginTop: 8 }} />
+        {loading && !entries.length ? (
+          <SkeletonRows kind="history" count={4} style={{ marginTop: 8 }} />
         ) : entries.length === 0 ? (
           <AppEmptyState title="No lineup yet" style={styles.empty} />
         ) : (

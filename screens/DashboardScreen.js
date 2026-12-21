@@ -1,3 +1,4 @@
+import SkeletonBlock, { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import {
   View,
@@ -16,7 +17,6 @@ import {
   useTheme,
   DataTable,
   Chip,
-  ActivityIndicator,
   Icon,
   IconButton,
   Divider,
@@ -1965,14 +1965,14 @@ export default function DashboardScreen({
                     }
                     style={[styles.attentionChip, surfaceCardStyle]}
                   >
-                    <Text
+                    {inventoryLoaded ? <Text
                       style={[
                         styles.attentionValue,
                         { color: colors.semantic.lowStockValue },
                       ]}
                     >
                       {lowStockCount}
-                    </Text>
+                    </Text> : <SkeletonBlock height={20} width={32}/>}
                     <Text
                       style={[
                         styles.attentionLabel,
@@ -1991,14 +1991,14 @@ export default function DashboardScreen({
                     }
                     style={[styles.attentionChip, surfaceCardStyle]}
                   >
-                    <Text
+                    {inventoryLoaded ? <Text
                       style={[
                         styles.attentionValue,
                         { color: colors.semantic.recycleBannerText },
                       ]}
                     >
                       {recycleDueCount}
-                    </Text>
+                    </Text> : <SkeletonBlock height={20} width={32}/>}
                     <Text
                       style={[
                         styles.attentionLabel,
@@ -2152,10 +2152,7 @@ export default function DashboardScreen({
               ]}
             />
             {!auditLogsLoaded ? (
-              <View style={styles.statLoadingRow}>
-                <ActivityIndicator size="small" />
-                <Text style={styles.statLoadingLabel}>Loading…</Text>
-              </View>
+              <SkeletonRows kind="history" label="Loading transactions" count={2}/>
             ) : mobileHistoryLogs.length === 0 ? (
               <View style={styles.briefHistoryEmptyWrap}>
                 <Text
@@ -2244,10 +2241,7 @@ export default function DashboardScreen({
           </View>
 
           {!auditLogsLoaded ? (
-            <View style={styles.statLoadingRow}>
-              <ActivityIndicator size="small" />
-              <Text style={styles.statLoadingLabel}>Loading…</Text>
-            </View>
+            <SkeletonRows kind="history" label="Loading transactions" count={2}/>
           ) : (
             <>
               {isAdmin ? (
@@ -2601,15 +2595,7 @@ export default function DashboardScreen({
               </View>
 
               {!auditLogsLoaded ? (
-                <View style={styles.emptyState}>
-                  <ActivityIndicator
-                    size="small"
-                    style={styles.transactionsLoadingSpinner}
-                  />
-                  <Text style={styles.transactionsLoadingText}>
-                    Loading transactions…
-                  </Text>
-                </View>
+                <SkeletonRows kind="history" label="Loading transactions" count={2}/>
               ) : visibleHistoryLogs.length === 0 ? (
                 <View>
                   <AppEmptyState title="No transactions found" />

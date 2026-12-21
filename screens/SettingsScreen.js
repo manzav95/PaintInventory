@@ -1,3 +1,4 @@
+import SkeletonBlock, { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   View,
@@ -975,8 +976,8 @@ export default function SettingsScreen({
         >
           Create user
         </AppButton>
-        {usersLoading ? (
-          <ActivityIndicator style={{ marginTop: 12 }} />
+        {usersLoading && !users.length ? (
+          <SkeletonRows count={2}/>
         ) : users.length === 0 ? (
           <AppText variant="caption" tone="muted" style={{ marginTop: 10 }}>
             No users yet. Created accounts appear in the login dropdown.
@@ -1152,11 +1153,13 @@ export default function SettingsScreen({
         style={styles.activitySearch}
       />
       <View style={styles.activityMetaRow}>
-        <AppText variant="caption" tone="muted">
-          {activityLoading
-            ? "Loading…"
-            : `${activityCount} event${activityCount === 1 ? "" : "s"}`}
-        </AppText>
+        {activityLoading && !activityRows.length ? (
+          <SkeletonBlock height={13} width={72} />
+        ) : (
+          <AppText variant="caption" tone="muted">
+            {activityCount} event{activityCount === 1 ? "" : "s"}
+          </AppText>
+        )}
         <AppButton
           mode="text"
           compact
@@ -1167,7 +1170,7 @@ export default function SettingsScreen({
         </AppButton>
       </View>
       {activityLoading && activityRows.length === 0 ? (
-        <ActivityIndicator style={{ marginTop: 16 }} />
+        <SkeletonRows count={2}/>
       ) : activityRows.length === 0 ? (
         <AppText variant="caption" tone="muted" style={{ marginTop: 12 }}>
           No activity in this range
@@ -1246,7 +1249,7 @@ export default function SettingsScreen({
         ]}
       />
       {exportPeriodsLoading ? (
-        <ActivityIndicator style={{ marginVertical: 12 }} />
+        <SkeletonRows count={2}/>
       ) : exportTab === "month" ? (
         <Menu
           visible={monthMenuOpen}
@@ -1486,7 +1489,7 @@ export default function SettingsScreen({
         inventory average for that bucket.
       </AppText>
       {wastePricesPanelLoading ? (
-        <ActivityIndicator style={{ marginVertical: 16 }} />
+        <SkeletonRows count={2}/>
       ) : (
         <>
           {WASTE_MATERIALS.map((mat) => (

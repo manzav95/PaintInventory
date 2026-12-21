@@ -1,3 +1,4 @@
+import { SkeletonRows } from "./SkeletonBlock";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   StyleSheet,
@@ -9,7 +10,6 @@ import {
   TextInput,
   useTheme,
   SegmentedButtons,
-  ActivityIndicator,
 } from "react-native-paper";
 import AppButton from "./ui/AppButton";
 import AppSheet from "./ui/AppSheet";
@@ -198,7 +198,7 @@ export default function FeedbackHost() {
                 >
                   Your requests
                 </Text>
-                {historyLoading ? <ActivityIndicator size="small" /> : null}
+                {historyLoading ? <SkeletonRows count={2} kind="list"/> : null}
               </View>
 
               {history.length === 0 && !historyLoading ? (

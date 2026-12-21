@@ -1,3 +1,4 @@
+import { SkeletonRows } from "./SkeletonBlock";
 import React, { useState, useEffect, memo, useCallback } from "react";
 import {
   View,
@@ -12,7 +13,6 @@ import {
   TextInput,
   useTheme,
   IconButton,
-  ActivityIndicator,
 } from "react-native-paper";
 import AppButton from "./ui/AppButton";
 import AppSheet from "./ui/AppSheet";
@@ -700,7 +700,7 @@ export default function ReceivePoModal({
                   </Text>
                 </View>
                 {receiveOrdersLoading && !receiveOrdersLoaded ? (
-                  <ActivityIndicator style={{ marginVertical: 24 }} />
+                  <SkeletonRows count={2} kind="card"/>
                 ) : openOrders.length === 0 ? (
                   <>
                     <AppEmptyState

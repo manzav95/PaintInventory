@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -7,7 +8,7 @@ import {
   Platform,
   useWindowDimensions,
 } from "react-native";
-import { Card, Text, useTheme, ActivityIndicator, SegmentedButtons } from "react-native-paper";
+import { Card, Text, useTheme, SegmentedButtons } from "react-native-paper";
 import AppButton from "../components/ui/AppButton";
 import PageHeader from "../components/PageHeader";
 import MetricStrip from "../components/MetricStrip";
@@ -576,12 +577,7 @@ export default function OverviewScreen({
         </AppText>
 
         {loading && !data ? (
-          <View style={styles.statusRow}>
-            <ActivityIndicator />
-            <Text style={{ color: theme.colors.onSurfaceVariant }}>
-              Building this week’s picture…
-            </Text>
-          </View>
+          <SkeletonRows kind="card" count={4}/>
         ) : error && !data ? (
           <AppEmptyState title="Could not load overview" subtitle={error} />
         ) : (

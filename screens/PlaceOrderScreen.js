@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useMemo, useState, useCallback, useRef, useEffect } from "react";
 import {
   View,
@@ -255,6 +256,7 @@ function buildGroupedBundles(filteredItems, filterTab) {
 }
 
 export default function PlaceOrderScreen({
+  inventoryLoaded = true,
   initialSearch = "",
   inventory = [],
   userName,
@@ -821,7 +823,7 @@ export default function PlaceOrderScreen({
             Tap a card to add or update quantity.
           </Text>
 
-          {filteredItems.length === 0 ? (
+          {!inventoryLoaded ? <SkeletonRows kind="inventory" count={5}/> : filteredItems.length === 0 ? (
             <AppEmptyState
               title="No items match this filter/search."
               style={styles.emptyList}

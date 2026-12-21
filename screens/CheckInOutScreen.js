@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   View,
@@ -832,18 +833,7 @@ export default function CheckInOutScreen({
               Are you receiving a delivery?
             </Text>
             {receiveOrdersLoading && openOrdersWithItem.length === 0 ? (
-              <Text
-                style={[
-                  styles.poMeta,
-                  {
-                    color: theme.colors.onSurfaceVariant,
-                    textAlign: "center",
-                    marginBottom: 12,
-                  },
-                ]}
-              >
-                Loading purchase orders…
-              </Text>
+              <SkeletonRows count={1} label="Loading purchase orders"/>
             ) : openOrdersWithItem.length > 0 ? (
               <Text
                 style={[
@@ -902,18 +892,7 @@ export default function CheckInOutScreen({
             </Text>
             <ScrollFrame maxHeight={200}>
               {receiveOrdersLoading && openOrdersWithItem.length === 0 ? (
-                <Text
-                  style={[
-                    styles.poMeta,
-                    {
-                      color: theme.colors.onSurfaceVariant,
-                      textAlign: "center",
-                      paddingVertical: 16,
-                    },
-                  ]}
-                >
-                  Loading purchase orders…
-                </Text>
+                <SkeletonRows count={1} label="Loading purchase orders"/>
               ) : null}
               {openOrdersWithItem.map((order) => {
                 const line = getLineForItem(order);

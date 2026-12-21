@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -808,7 +809,7 @@ export default function StainFormulasScreen({
             </AppButton>
           </View>
         ) : null}
-        {loading && rows.length === 0 ? <ActivityIndicator style={{ marginTop: 24 }} /> : null}
+        {loading && rows.length === 0 ? <SkeletonRows kind="inventory" count={5}/> : null}
         {!loading && rows.length === 0 ? <AppEmptyState title="No formulas match." /> : null}
         <View style={wide ? styles.grid : null}>
           {rows.map((row) => (
@@ -877,7 +878,7 @@ export default function StainFormulasScreen({
             onReach={() => loadMoreRef.current()}
           />
         ) : null}
-        {loadingMore ? <ActivityIndicator style={{ marginVertical: 16 }} /> : null}
+        {loadingMore ? <SkeletonRows kind="inventory" count={1}/> : null}
       </ScrollView>
       <Modal visible={!!listZoom} transparent animationType="fade" onRequestClose={() => setListZoom(null)}>
         <Pressable style={styles.lightbox} onPress={() => setListZoom(null)}>
@@ -1549,7 +1550,7 @@ function FormulaDetail({ id, seed = null, isAdmin, userName, wide, theme, embedd
   if (loading || !formula || !draft) {
     return (
       <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-        <ActivityIndicator style={{ marginTop: 40 }} />
+        <SkeletonRows kind="card" style={{padding:16}}/>
       </View>
     );
   }

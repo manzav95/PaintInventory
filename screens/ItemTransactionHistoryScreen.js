@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   View,
@@ -12,7 +13,6 @@ import {
   Text,
   useTheme,
   IconButton,
-  ActivityIndicator,
   SegmentedButtons,
 } from "react-native-paper";
 import AuditService from "../services/auditService";
@@ -560,9 +560,7 @@ export default function ItemTransactionHistoryScreen({
         />
       </View>
       {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
+        <SkeletonRows kind="history" count={4} style={{padding:16}}/>
       ) : (
         <ScrollView
           style={styles.scroll}

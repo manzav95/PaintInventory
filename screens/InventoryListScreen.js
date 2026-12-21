@@ -1,3 +1,4 @@
+import SkeletonBlock, { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   View,
@@ -36,7 +37,6 @@ import {
   Text,
   useTheme,
   IconButton,
-  ActivityIndicator,
   DataTable,
   Chip,
   Title,
@@ -222,6 +222,7 @@ function lineRemainingQty(line) {
 
 export default function InventoryListScreen({
   inventory,
+  inventoryLoaded = true,
   minQuantity = 30,
   onItemSelect,
   onViewItemHistory,
@@ -2679,6 +2680,7 @@ export default function InventoryListScreen({
                             </View>
                           )}
                           <View style={styles.tableHeaderTopRight}>
+                            {!inventoryLoaded ? <SkeletonBlock width={96} height={14} /> : <>
                             <Text style={styles.filterSummaryText}>
                               {inventoryOrderSummary}
                             </Text>
@@ -2686,6 +2688,7 @@ export default function InventoryListScreen({
                               {filteredAndSortedInventory.length} of{" "}
                               {inventory.length} items
                             </Text>
+                            </>}
                           </View>
                         </View>
                         <View style={styles.tableHeaderSearchRow}>
@@ -2721,7 +2724,7 @@ export default function InventoryListScreen({
                         </View>
                       </View>
 
-                      {filteredAndSortedInventory.length === 0 ? (
+                      {!inventoryLoaded ? <SkeletonRows kind="inventory" count={6}/> : filteredAndSortedInventory.length === 0 ? (
                         <AppEmptyState
                           title={
                             searchQuery
@@ -3795,7 +3798,7 @@ export default function InventoryListScreen({
             </View>
           )}
 
-          {viewMode === "inventory" ? (
+          {!inventoryLoaded ? <SkeletonRows kind="inventory" count={6}/> : viewMode === "inventory" ? (
             filteredAndSortedInventory.length === 0 ? (
               <AppEmptyState
                 title={
@@ -3996,7 +3999,7 @@ export default function InventoryListScreen({
               : listAtTop
           }
         >
-          {viewMode === "inventory" &&
+          {!inventoryLoaded ? <SkeletonRows kind="inventory" count={6}/> : viewMode === "inventory" &&
           filteredAndSortedInventory.length === 0 ? (
             <AppEmptyState
               title={searchQuery ? "No items found" : "No items in inventory"}

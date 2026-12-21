@@ -1,6 +1,7 @@
+import { SkeletonStack } from "./SkeletonBlock";
 import React, { useEffect, useRef, useState } from "react";
 import { View, StyleSheet, TextInput as RNTextInput } from "react-native";
-import { Card, Text, useTheme, ActivityIndicator } from "react-native-paper";
+import { Card, Text, useTheme } from "react-native-paper";
 import AppButton from "./ui/AppButton";
 import { answerReportQuestion, REPORT_CHAT_PROMPTS } from "../utils/reportAdvisor";
 
@@ -67,7 +68,7 @@ export default function ReportChat({ summary, loadItems, rangeKey = "" }) {
             {message.role === "user" ? `You: ${message.text}` : message.text}
           </Text>
         ))}
-        {busy ? <ActivityIndicator style={{ marginTop: 12 }} /> : null}
+        {busy ? <SkeletonStack lines={2} style={{ marginTop: 12 }} /> : null}
         <View style={styles.row}>
           <RNTextInput
             value={draft}

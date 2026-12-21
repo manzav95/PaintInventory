@@ -1,6 +1,7 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useEffect, useState, useRef } from "react";
 import { View, StyleSheet, Pressable, TextInput, Linking } from "react-native";
-import { ActivityIndicator, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 import AppButton from "../components/ui/AppButton";
 import { finishingRequest } from "../services/finishing";
 import { plan, paintStatus } from "../utils/finishingPlan";
@@ -304,42 +305,47 @@ export default function FinishingScreen({ samples, refreshKey, onFormula }) {
           Refresh
         </AppButton>
       </View>
-      {busy && <ActivityIndicator />}
       {!!error && (
         <Text accessibilityRole="alert" style={{ color: colors.error }}>
           {error} {data ? "Showing the previous result." : ""}
         </Text>
       )}
+      {data?.stale && (
+        <Text style={{ color: colors.error }}>
+          Latest available master dated {data.date}. Today’s schedule is
+          unverified.
+        </Text>
+      )}
+      {samples
+        ? tabs(["Due", "Future", "Completed", "Other"], scope, setScope)
+        : tabs(["Today", "Paints", "Master"], tab, (next) => {
+            setTab(next);
+            setQuery("");
+          })}
+      <TextInput
+        placeholder="Search color, job or material"
+        placeholderTextColor={colors.onSurfaceVariant}
+        accessibilityLabel="Search color, job or material"
+        value={query}
+        onChangeText={setQuery}
+        clearButtonMode="while-editing"
+        style={[
+          s.search,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+            color: colors.onSurface,
+          },
+        ]}
+      />
+      {!data && !error && (
+        <SkeletonRows
+          kind={samples ? "card" : "finishing"}
+          label="Loading finishing schedule"
+        />
+      )}
       {data && (
         <>
-          {data.stale && (
-            <Text style={{ color: colors.error }}>
-              Latest available master dated {data.date}. Today’s schedule is
-              unverified.
-            </Text>
-          )}
-          {samples
-            ? tabs(["Due", "Future", "Completed", "Other"], scope, setScope)
-            : tabs(["Today", "Paints", "Master"], tab, (next) => {
-                setTab(next);
-                setQuery("");
-              })}
-          <TextInput
-            placeholder="Search color, job or material"
-            placeholderTextColor={colors.onSurfaceVariant}
-            accessibilityLabel="Search color, job or material"
-            value={query}
-            onChangeText={setQuery}
-            clearButtonMode="while-editing"
-            style={[
-              s.search,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.outlineVariant,
-                color: colors.onSurface,
-              },
-            ]}
-          />
           {tab === "Today" && (
             <>
               <Text style={s.name}>

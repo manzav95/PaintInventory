@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -9,7 +10,6 @@ import {
 import {
   Text,
   useTheme,
-  ActivityIndicator,
   SegmentedButtons,
 } from "react-native-paper";
 import AppButton from "../components/ui/AppButton";
@@ -159,8 +159,8 @@ export default function MessagesScreen({
           placeholder="Search user or message"
           style={styles.search}
         />
-        {loading ? (
-          <ActivityIndicator style={{ marginTop: 24 }} />
+        {loading && rows.length === 0 ? (
+          <SkeletonRows count={4} kind="card"/>
         ) : (
           <ScrollView
             style={styles.list}

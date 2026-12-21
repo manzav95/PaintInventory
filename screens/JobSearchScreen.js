@@ -1,3 +1,4 @@
+import SkeletonBlock, { SkeletonRows } from "../components/SkeletonBlock";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -15,7 +16,6 @@ import {
   TextInput,
   Card,
   useTheme,
-  ActivityIndicator,
 } from "react-native-paper";
 import AppButton from "../components/ui/AppButton";
 import PageHeader from "../components/PageHeader";
@@ -162,7 +162,7 @@ function JobPhotoThumb({ jobName, photo, onPress }) {
   if (!uri) {
     return (
       <View style={styles.photoPlaceholder}>
-        <ActivityIndicator size="small" />
+        <SkeletonBlock height="100%"/>
       </View>
     );
   }
@@ -346,10 +346,7 @@ export default function JobSearchScreen({
         Recent jobs
       </AppText>
       {recentLoading && recent.length === 0 ? (
-        <View style={styles.statusRow}>
-          <ActivityIndicator />
-          <Text style={{ color: theme.colors.onSurfaceVariant }}>Loading jobs…</Text>
-        </View>
+        <SkeletonRows kind="card" count={2}/>
       ) : recent.length === 0 ? (
         <AppText variant="caption" tone="muted">
           Jobs show up here after mix, lineup, or a formula is saved.
@@ -454,10 +451,7 @@ export default function JobSearchScreen({
         </Card>
 
         {loading && !data ? (
-          <View style={styles.statusRow}>
-            <ActivityIndicator />
-            <Text style={{ color: theme.colors.onSurfaceVariant }}>Looking up that job…</Text>
-          </View>
+          <SkeletonRows kind="card" count={2}/>
         ) : null}
 
         {hasResult ? (

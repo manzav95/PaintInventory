@@ -1,3 +1,4 @@
+import SkeletonBlock, { SkeletonRows, SkeletonStack } from "../components/SkeletonBlock";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   View,
@@ -21,7 +22,6 @@ import ToolbarCard from "../components/ToolbarCard";
 import OutlinedSearchInput from "../components/OutlinedSearchInput";
 import SimpleLineChart from "../components/SimpleLineChart";
 import DateField from "../components/DateField";
-import { SkeletonStack } from "../components/SkeletonBlock";
 import ReportService from "../services/reportService";
 import CustomColorsReportModal from "../components/CustomColorsReportModal";
 import MaterialUsageReportModal from "../components/MaterialUsageReportModal";
@@ -470,7 +470,7 @@ export default function ReportsScreen({ onBack, embeddedInShell = false }) {
         />
 
         <View style={styles.statusRow}>
-          {loading ? (
+          {loading && !summary ? <SkeletonBlock height={14} width="45%"/> : loading ? (
             <>
               <ActivityIndicator size="small" />
               <Text
@@ -674,7 +674,7 @@ export default function ReportsScreen({ onBack, embeddedInShell = false }) {
           </Card>
         ) : null}
 
-        <View
+        {loading && !summary ? <SkeletonRows kind="card" count={4}/> : <View
           style={[
             styles.reportBody,
             { pointerEvents: loading ? "none" : "auto" },
@@ -732,7 +732,7 @@ export default function ReportsScreen({ onBack, embeddedInShell = false }) {
               </Card.Content>
             </Card>
           </View>
-        </View>
+        </View>}
       </ScrollView>
     </View>
   );

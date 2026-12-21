@@ -1,3 +1,4 @@
+import { SkeletonRows } from "./SkeletonBlock";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
@@ -9,7 +10,6 @@ import {
 import {
   Text,
   useTheme,
-  ActivityIndicator,
   IconButton,
 } from "react-native-paper";
 import AppButton from "./ui/AppButton";
@@ -79,17 +79,7 @@ export default function LoginHistoryModal({ visible, onDismiss }) {
       }
     >
           {loading ? (
-            <View style={styles.centered}>
-              <ActivityIndicator />
-              <Text
-                style={[
-                  styles.loadingText,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                Loading…
-              </Text>
-            </View>
+            <SkeletonRows kind="history"/>
           ) : error ? (
             <View style={styles.centered}>
               <Text style={[styles.errorText, { color: theme.colors.error }]}>

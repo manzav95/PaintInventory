@@ -1,5 +1,6 @@
 import 'react-native-reanimated';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { SkeletonRows } from "./components/SkeletonBlock";
 import { StyleSheet, View, Alert, Platform, Modal, TouchableOpacity } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import KeyboardScreen from './components/KeyboardScreen';
@@ -2016,6 +2017,9 @@ export default function App() {
   };
 
   const renderScreen = (screen = currentScreen) => {
+    if (!sessionReady) {
+      return <SkeletonRows kind="card" count={2} style={{padding: 20}} label="Opening inventory" />;
+    }
     if (!userName && screen !== 'login') {
       return <LoginScreen onLogin={handleLogin} isDarkMode={isDarkMode} onToggleDarkMode={toggleDarkMode} />;
     }
@@ -2125,6 +2129,7 @@ export default function App() {
       case 'inventoryKeepAlive':
         return (
           <InventoryListScreen
+            inventoryLoaded={inventoryLoaded}
             active={baseScreen === 'list'}
             embeddedInShell={shouldUseShell('list')}
             onRefresh={handleRefresh}
@@ -2223,6 +2228,7 @@ export default function App() {
       case 'placeOrder':
         return (
           <PlaceOrderScreen
+            inventoryLoaded={inventoryLoaded}
             initialSearch={orderSearch}
             inventory={inventory}
             userName={actorName}

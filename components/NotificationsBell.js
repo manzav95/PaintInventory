@@ -1,3 +1,4 @@
+import { SkeletonRows } from "./SkeletonBlock";
 import React, {
   useEffect,
   useMemo,
@@ -20,7 +21,6 @@ import {
   Text,
   Divider,
   useTheme,
-  ActivityIndicator,
 } from "react-native-paper";
 import AppButton from "./ui/AppButton";
 import AppSheet from "./ui/AppSheet";
@@ -370,11 +370,8 @@ export default function NotificationsBell({
   };
 
   const notificationList =
-    !inventoryLoaded || (isAdmin && orderCountsLoading) ? (
-      <View style={styles.loadingRow}>
-        <ActivityIndicator size="small" />
-        <Text style={{ color: theme.colors.onSurfaceVariant }}>Loading…</Text>
-      </View>
+    !inventoryLoaded || (isAdmin && orderCountsLoading && !fetchedKeyRef.current) ? (
+      <SkeletonRows kind="history" count={3} label="Loading notifications"/>
     ) : allVisibleDismissed ? (
       <Text
         style={[styles.clearedMsg, { color: theme.colors.onSurfaceVariant }]}

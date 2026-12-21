@@ -1,3 +1,4 @@
+import SkeletonBlock, { SkeletonRows } from "./SkeletonBlock";
 import React, { useState, useEffect } from "react";
 import { Modal, View, Pressable, ScrollView, StyleSheet } from "react-native";
 import { Text, Icon, useTheme, IconButton } from "react-native-paper";
@@ -35,6 +36,7 @@ export default function ScheduleStock({
   useEffect(() => {
     if (!active) {
       setOpen(false);
+      setFailed(false);
       setData(null);
       return;
     }
@@ -52,7 +54,6 @@ export default function ScheduleStock({
         }
       } catch {
         if (!stopped) {
-          setData(null);
           setFailed(true);
         }
       } finally {
@@ -89,6 +90,7 @@ export default function ScheduleStock({
   const popup = !!(
     canAlert &&
     !open &&
+    !failed &&
     data &&
     !data.stale &&
     dismissed &&
@@ -109,6 +111,10 @@ export default function ScheduleStock({
             ? blue
             : c.onSurfaceVariant;
   const edge = { borderColor: c.outlineVariant, backgroundColor: c.surface };
+  function retryLoad() {
+    setFailed(false);
+    setRetry((v) => v + 1);
+  }
   function dismiss() {
     const ids = [...new Set([...(dismissed || []), ...urgent.map(signature)])];
     setDismissed(ids);
@@ -128,8 +134,9 @@ export default function ScheduleStock({
       day: "numeric",
       year: "numeric",
     });
+  const loading = !data && !failed;
   const status = data
-    ? "Maste Date: " + prettyDate(date)
+    ? "Master Date: " + prettyDate(date) + (failed ? " · Refresh failed" : "")
     : failed
       ? "Stock check unavailable"
       : "Checking schedule…";
@@ -346,21 +353,28 @@ export default function ScheduleStock({
               accessibilityRole="button"
               hitSlop={8}
               testID="usage_schedule_stock!"
-              onPress={() => (failed ? setRetry((v) => v + 1) : setOpen(true))}
+              onPress={() => (failed ? retryLoad() : setOpen(true))}
             >
               <Text style={[s.label, { color: amber }]}>
                 {failed ? "Retry" : "View all  ›"}
               </Text>
             </Pressable>
           </View>
-          <Text
-            style={{
-              color: failed ? amber : c.onSurfaceVariant,
-              fontSize: 13,
-            }}
-          >
-            {status}
-          </Text>
+          {loading ? (
+            <>
+              <SkeletonBlock width={155} height={16} />
+              <SkeletonRows kind="stock" label="Loading scheduled stock" />
+            </>
+          ) : (
+            <Text
+              style={{
+                color: failed ? amber : c.onSurfaceVariant,
+                fontSize: 13,
+              }}
+            >
+              {status}
+            </Text>
+          )}
           {first && (
             <Pressable
               accessibilityRole="button"
@@ -406,7 +420,7 @@ export default function ScheduleStock({
         <Pressable
           accessibilityRole="button"
           testID="usage_schedule_stock!"
-          onPress={() => (failed ? setRetry((v) => v + 1) : setOpen(true))}
+          onPress={() => (failed ? retryLoad() : setOpen(true))}
           style={[s.desktop, edge]}
         >
           <Icon
@@ -415,15 +429,19 @@ export default function ScheduleStock({
             color={first ? red : c.primary}
           />
           <Text style={s.label}>Stock by schedule</Text>
-          <Text style={[s.label, { color: first ? red : amber }]}>
-            {failed
-              ? "Retry"
-              : !data
-                ? "…"
-                : first
-                  ? urgent.length + " urgent"
-                  : issues.length + " to check"}
-          </Text>
+          {loading ? (
+            <SkeletonBlock width={68} height={14} />
+          ) : (
+            <Text style={[s.label, { color: first ? red : amber }]}>
+              {failed
+                ? "Retry"
+                : !data
+                  ? "…"
+                  : first
+                    ? urgent.length + " urgent"
+                    : issues.length + " to check"}
+            </Text>
+          )}
         </Pressable>
       )}
       <Modal
@@ -453,7 +471,11 @@ export default function ScheduleStock({
                 style={{ margin: 0 }}
               />
             </View>
-            <Text style={{ color: c.onSurfaceVariant }}>{status}</Text>
+            {loading ? (
+              <SkeletonBlock width={155} height={16} />
+            ) : (
+              <Text style={{ color: c.onSurfaceVariant }}>{status}</Text>
+            )}
             {popup ? (
               <Text>
                 No stock or pending PO for these scheduled colors. Review before
@@ -464,7 +486,13 @@ export default function ScheduleStock({
               style={{ flexShrink: 1 }}
               contentContainerStyle={{ paddingBottom: 4 }}
             >
-              {popup ? urgent.map((r) => entry(r, true)) : rows.map(detail)}
+              {loading ? (
+                <SkeletonRows kind="finishing" />
+              ) : popup ? (
+                urgent.map((r) => entry(r, true))
+              ) : (
+                rows.map(detail)
+              )}
             </ScrollView>
             {popup ? (
               <AppButton onPress={dismiss}>Dismiss for today</AppButton>
