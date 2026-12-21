@@ -19,6 +19,7 @@ import {
   Switch,
 } from "react-native-paper";
 import AppButton from "../components/ui/AppButton";
+import AppSheet from "../components/ui/AppSheet";
 import CameraColorPickerModal from "../components/CameraColorPickerModal";
 import PageHeader from "../components/PageHeader";
 import { getItemApMixingFlags } from "../utils/poItemLabels";
@@ -155,9 +156,28 @@ export default function ItemDetailScreen({
   isAdmin,
   onOrderSummary = {},
   embeddedInShell = false,
+  sheet = false,
 }) {
   const theme = useTheme();
   const isWeb = Platform.OS === "web";
+  const [sheetOpen, setSheetOpen] = useState(true);
+  const closeTimerRef = React.useRef(null);
+  useEffect(
+    () => () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    },
+    [],
+  );
+  /** Leave the screen; as a sheet, slide it away first. */
+  const leave = () => {
+    if (!sheet) {
+      onBack?.();
+      return;
+    }
+    setSheetOpen(false);
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => onBack?.(), 240);
+  };
   const { width } = useWindowDimensions();
   const isDesktop = isWeb && width >= DESKTOP_BREAKPOINT;
   const isWideDesktop = isDesktop;
@@ -575,7 +595,7 @@ export default function ItemDetailScreen({
       }
       const saved = await Promise.resolve(onSave(updatedItem));
       if (saved !== false) {
-        onBack?.();
+        leave();
       }
     } finally {
       setSaving(false);
@@ -923,6 +943,41 @@ export default function ItemDetailScreen({
     </View>
   );
 
+  const sheetFooter = (
+    <View style={styles.sheetFooterRow}>
+      {isAdmin && item?.id ? (
+        <AppButton
+          mode="text"
+          compact
+          onPress={() => onDelete(item.id)}
+          textColor={colors.semantic.lowStockText}
+          disabled={saving}
+          accessibilityLabel="Delete item"
+        >
+          Delete
+        </AppButton>
+      ) : (
+        <View />
+      )}
+      {isAdmin ? (
+        <AppButton
+          mode="contained"
+          onPress={handleSave}
+          disabled={saving}
+          loading={saving}
+        >
+          Save
+        </AppButton>
+      ) : (
+        <Text
+          style={[styles.readOnlyNotice, { color: theme.colors.onSurfaceVariant }]}
+        >
+          View only
+        </Text>
+      )}
+    </View>
+  );
+
   const renderTypeField = () => {
     if (isWeb && isWideDesktop) {
       return (
@@ -1185,8 +1240,7 @@ export default function ItemDetailScreen({
     );
   };
 
-  return (
-    <>
+  const savingModal = (
       <Modal
         visible={saving}
         transparent
@@ -1211,8 +1265,15 @@ export default function ItemDetailScreen({
           </View>
         </View>
       </Modal>
+  );
+
+  const page = (
       <ScrollView
-        style={[styles.container, { backgroundColor: theme.colors.background }]}
+        style={
+          sheet
+            ? styles.sheetScroll
+            : [styles.container, { backgroundColor: theme.colors.background }]
+        }
         contentContainerStyle={[
           isDesktop && styles.webContentContainer,
           isWideDesktop && styles.webContentContainerWide,
@@ -1225,11 +1286,13 @@ export default function ItemDetailScreen({
             isWideDesktop && styles.webWrapperWide,
           ]}
         >
-          <PageHeader
-            title="Item Details"
-            onBack={onBack}
-            embeddedInShell={embeddedInShell}
-          />
+          {sheet ? null : (
+            <PageHeader
+              title="Item Details"
+              onBack={onBack}
+              embeddedInShell={embeddedInShell}
+            />
+          )}
           <Card
             style={[
               styles.card,
@@ -1238,6 +1301,7 @@ export default function ItemDetailScreen({
                 backgroundColor: theme.colors.surfaceContainerHighest,
                 borderColor: theme.colors.outlineVariant,
               },
+              sheet && styles.cardInSheet,
             ]}
             mode="outlined"
           >
@@ -1585,7 +1649,7 @@ export default function ItemDetailScreen({
                     />
                   ) : null}
                   {lastScannedLine}
-                  {actionButtons}
+                  {sheet ? null : actionButtons}
                 </>
               )}
             </Card.Content>
@@ -1600,11 +1664,50 @@ export default function ItemDetailScreen({
           }}
         />
       </ScrollView>
+  );
+
+  if (sheet) {
+    return (
+      <>
+        {savingModal}
+        <AppSheet
+          visible={sheetOpen}
+          onDismiss={leave}
+          title="Item details"
+          detent="full"
+          keyboard
+          footer={sheetFooter}
+        >
+          {page}
+        </AppSheet>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {savingModal}
+      {page}
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  sheetScroll: {
+    flex: 1,
+    minHeight: 0,
+  },
+  cardInSheet: {
+    borderWidth: 0,
+    elevation: 0,
+    backgroundColor: "transparent",
+  },
+  sheetFooterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
   container: {
     flex: 1,
     padding: 20,

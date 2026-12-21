@@ -72,6 +72,11 @@ function sortLinesForReceive(lines) {
   });
 }
 
+/** True once any line has a received quantity above zero. */
+function anyQtyEntered(qtys) {
+  return Object.values(qtys || {}).some((v) => parseFloat(v) > 0);
+}
+
 function formatGal(n) {
   const x = Number(n);
   if (!Number.isFinite(x) || x <= 0) return "0";
@@ -193,12 +198,13 @@ const ReceiveLineQtyInput = memo(function ReceiveLineQtyInput({
     onQtyChange(itemId, cleaned);
   };
 
-  const fillRemaining = () => {
-    const full = String(remaining);
-    setValue(full);
-    onQtyChange(itemId, full);
-  };
   const isFull = value !== "" && Number(value) === Number(remaining);
+  // Tap to mark the line received in full; tap again to clear it.
+  const fillRemaining = () => {
+    const next = isFull ? "" : String(remaining);
+    setValue(next);
+    onQtyChange(itemId, next);
+  };
 
   return (
     <View style={styles.receiveQtyRow}>
@@ -220,16 +226,16 @@ const ReceiveLineQtyInput = memo(function ReceiveLineQtyInput({
         }
         style={[styles.receiveQtyInput, styles.receiveQtyInputFlex]}
       />
-      <AppButton
+      <IconButton
         mode={isFull ? "contained" : "outlined"}
-        compact
-        icon={isFull ? "check" : undefined}
+        icon={isFull ? "check-circle" : "check-circle-outline"}
+        size={22}
         onPress={fillRemaining}
+        containerColor={isFull ? colors.brand.buttonFill : undefined}
+        iconColor={isFull ? colors.brand.onButton : undefined}
         style={styles.receiveFullButton}
         accessibilityLabel={`Received in full, ${formatGal(remaining)} gallons`}
-      >
-        Full · {formatGal(remaining)}
-      </AppButton>
+      />
     </View>
   );
 });
@@ -487,6 +493,12 @@ export default function ReceivePoModal({
       windowHeight - margin * 2,
     ),
   );
+  // Receive stays off until some line has a quantity. Quantities live in a ref
+  // (no re-render per keystroke), so only this boolean flips state.
+  const [hasQty, setHasQty] = useState(false);
+  useEffect(() => {
+    setHasQty(anyQtyEntered(lineReceiveQtysRef?.current));
+  }, [detailResetKey, step, visible, lineReceiveQtysRef]);
   const [panelPos, setPanelPos] = useState({
     top: margin,
     left: margin,
@@ -587,6 +599,7 @@ export default function ReceivePoModal({
 
   const handleQtyChange = (itemId, cleaned) => {
     lineReceiveQtysRef.current[itemId] = cleaned;
+    setHasQty(anyQtyEntered(lineReceiveQtysRef.current));
   };
 
   const handleLocationChange = (itemId, loc) => {
@@ -640,7 +653,7 @@ export default function ReceivePoModal({
       mode="contained"
       onPress={onSubmit}
       loading={receiveSubmitting}
-      disabled={receiveSubmitting}
+      disabled={receiveSubmitting || !hasQty}
     >
       Receive
     </AppButton>
@@ -1199,7 +1212,7 @@ export default function ReceivePoModal({
                     mode="contained"
                     onPress={onSubmit}
                     loading={receiveSubmitting}
-                    disabled={receiveSubmitting}
+                    disabled={receiveSubmitting || !hasQty}
                   >
                     Receive
                   </AppButton>
@@ -1651,7 +1664,8 @@ const styles = StyleSheet.create({
   },
   receiveFullButton: {
     flexShrink: 0,
-    marginTop: 6,
+    margin: 0,
+    marginTop: 4,
   },
   stackField: {
     marginTop: space[2],

@@ -44,7 +44,9 @@ function safeInsets() {
 }
 
 function resolveDetent({ detent, snap, tall, stacked }) {
-  if (detent === "standard" || detent === "half") return detent;
+  if (detent === "standard" || detent === "half" || detent === "full") {
+    return detent;
+  }
   if (stacked) return "half";
   if (snap || tall) return "standard";
   return null;
@@ -54,7 +56,8 @@ function resolveDetent({ detent, snap, tall, stacked }) {
  * Bottom sheet on mobile portrait only.
  * Landscape, iPad, and desktop use a centered dialog.
  *
- * Detent sheets (`detent="standard"` ≈75% or `detent="half"` ≈50%, also
+ * Detent sheets (`detent="standard"` ≈75%, `detent="half"` ≈50%, or
+ * `detent="full"` for a full-page sheet; also
  * `tall` / `snap` / `stacked`) have a fixed height that the body fills, and
  * can be dragged by the handle/header up to full screen, back down, or away.
  * Without a detent the sheet sizes to its content and drags down to dismiss.
@@ -110,8 +113,11 @@ export default function AppSheet({
   detentOnRef.current = detentOn;
 
   const topGap = insets.top + (Platform.OS === "web" ? 12 : 8);
+  // `full` opens already at the top (full-page sheet); others open at a ratio.
   const restH = detentOn
-    ? Math.round(height * DETENT_RATIO[detentKey])
+    ? detentKey === "full"
+      ? Math.round(height - topGap)
+      : Math.round(height * DETENT_RATIO[detentKey])
     : 0;
   const fullH = Math.max(restH + 1, height - topGap);
   const detentsRef = useRef({ rest: restH, full: fullH });

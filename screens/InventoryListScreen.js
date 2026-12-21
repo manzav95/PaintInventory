@@ -753,7 +753,7 @@ export default function InventoryListScreen({
         showToast({
           type: "info",
           title: "Nothing to receive",
-          message: "Tap Full on each line that arrived complete, or type the gallons that came in.",
+          message: "Tap the check on each line that arrived complete, or type the gallons that came in.",
         });
         return;
       }

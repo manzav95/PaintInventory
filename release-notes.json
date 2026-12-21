@@ -1,10 +1,7 @@
 {
   "changes": [
-    "Receive PO lines start blank. Tap Full when a line came in complete, type a partial amount, or leave it blank.",
-    "Typing a receive quantity on a phone no longer makes the sheet jump.",
-    "Custom colors can be checked in, out, and received in 0.25 gallon steps.",
-    "Back or Cancel from an item, its transactions, or check in/out returns you to the same spot in inventory.",
-    "The phone bottom bar stays put while typing and after turning the phone sideways.",
-    "Tapping into login, Material Usage, and Waste fields no longer makes the screen scroll on its own."
+    "On a phone, item details opens as a full-page bottom sheet with Delete (red text) on the left and Save on the right.",
+    "Receive PO lines have a simple check button. Tap it when a line came in complete and it turns gold.",
+    "The Receive button stays grayed out until you enter a quantity on at least one line."
   ]
 }

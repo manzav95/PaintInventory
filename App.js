@@ -2103,6 +2103,7 @@ export default function App() {
             isAdmin={isAdmin}
             onOrderSummary={onOrderSummary}
             embeddedInShell={embeddedInShell}
+            sheet={detailAsSheet}
           />
         );
       case 'list':
@@ -2121,7 +2122,7 @@ export default function App() {
       case 'inventoryKeepAlive':
         return (
           <InventoryListScreen
-            active={currentScreen === 'list'}
+            active={baseScreen === 'list'}
             embeddedInShell={shouldUseShell('list')}
             onRefresh={handleRefresh}
             isRefreshing={isRefreshing}
@@ -2338,10 +2339,21 @@ export default function App() {
     }
   };
 
-  const isHomeScreen = currentScreen === 'home';
-  const isMaterialUsageScreen = currentScreen === 'materialUsage';
-  const isFormulasScreen = currentScreen === 'stainFormulas';
-  const isInventoryScreen = currentScreen === 'list';
+  // Phone: item details is a full-page bottom sheet over the screen it came from.
+  const detailAsSheet =
+    currentScreen === 'detail' &&
+    !!userName &&
+    embeddedInShell &&
+    !showPersistentSidebar;
+  const baseScreen = detailAsSheet
+    ? previousScreen && previousScreen !== 'detail'
+      ? previousScreen
+      : 'list'
+    : currentScreen;
+  const isHomeScreen = baseScreen === 'home';
+  const isMaterialUsageScreen = baseScreen === 'materialUsage';
+  const isFormulasScreen = baseScreen === 'stainFormulas';
+  const isInventoryScreen = baseScreen === 'list';
   const dashboardKeepAlive =
     userName && embeddedInShell && !isSales ? (
       <KeepAlivePane active={isHomeScreen}>
@@ -2436,11 +2448,12 @@ export default function App() {
       (!isFormulasScreen || !formulasKeepAlive) &&
       (!isInventoryScreen || !inventoryKeepAlive) ? (
         <ScreenTransition
-          screenKey={`${userName ? 'in' : 'out'}:${currentScreen}`}
+          screenKey={`${userName ? 'in' : 'out'}:${baseScreen}`}
         >
-          {renderScreen()}
+          {renderScreen(baseScreen)}
         </ScreenTransition>
       ) : null}
+      {detailAsSheet ? renderScreen('detail') : null}
     </View>
   );
   const shellWrapped =
