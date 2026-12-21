@@ -387,7 +387,9 @@ export default function App() {
     };
   }, [isAdmin, userName]);
 
+  const [orderSearch, setOrderSearch] = useState('');
   const navigateTo = (screen, options = {}) => {
+    if (screen === 'placeOrder') setOrderSearch(options.orderSearch || '');
     setNavDrawerOpen(false);
     if (isSales && !salesCanOpenScreen(screen)) {
       return;
@@ -2221,6 +2223,7 @@ export default function App() {
       case 'placeOrder':
         return (
           <PlaceOrderScreen
+            initialSearch={orderSearch}
             inventory={inventory}
             userName={actorName}
             embeddedInShell={embeddedInShell}
@@ -2360,6 +2363,10 @@ export default function App() {
     userName && embeddedInShell && !isSales ? (
       <KeepAlivePane active={isHomeScreen}>
         <DashboardScreen
+          active={currentScreen === 'home'}
+          canAlert={!whatsNewVisible && !updateRequired && !showAdminItemDialog && !navDrawerOpen && !lineupAlert}
+          onSchedule={() => navigateTo('finishing')}
+          onScheduleOrder={(orderSearch) => navigateTo('placeOrder', { orderSearch })}
           inventory={inventory}
           inventoryLoaded={inventoryLoaded}
           minQuantity={30}

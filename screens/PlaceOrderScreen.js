@@ -255,6 +255,7 @@ function buildGroupedBundles(filteredItems, filterTab) {
 }
 
 export default function PlaceOrderScreen({
+  initialSearch = "",
   inventory = [],
   userName,
   onBack,
@@ -279,7 +280,7 @@ export default function PlaceOrderScreen({
   const numCols = gridColumnCount(contentWidth, { isDesktop, isMobile });
 
   const [filterTab, setFilterTab] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   /** itemId -> { qty: string, job: string } */
   const [lineState, setLineState] = useState({});
   /** Stable display order for cart lines */

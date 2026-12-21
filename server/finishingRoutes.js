@@ -93,6 +93,26 @@ function registerFinishing(app, { pool }, readMaster = download) {
       res.status(503).json({ error: "Could not verify sign-in." });
     }
   });
+  app.get("/api/finishing/stock", async (req, res) => {
+    if (req.finisher.role !== "admin") return res.sendStatus(403);
+    try {
+      const master = await schedule();
+      const [stock, orders] = await Promise.all([
+        pool.query(`SELECT id,name,color_label,type,quantity,"minQuantity" FROM items
+          WHERE type IN ('paint','clear','stain','custom_paint','custom_stain')`),
+        pool.query(`SELECT ol.item_id,ol.job_name,ol.quantity,ol.received_quantity FROM order_lines ol
+          JOIN orders o ON o.id=ol.order_id WHERE o.status='open' AND ol.quantity>ol.received_quantity`),
+      ]);
+      res.json(
+        require("./scheduleRisk").scheduleRisk(master, stock.rows, orders.rows),
+      );
+    } catch (e) {
+      console.error("Schedule stock check", e.message);
+      res
+        .status(503)
+        .json({ error: "Could not verify schedule, inventory and open POs." });
+    }
+  });
   app.get("/api/finishing", async (req, res) => {
     try {
       const data = await schedule();

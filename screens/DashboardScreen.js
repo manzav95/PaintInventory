@@ -24,6 +24,7 @@ import {
 } from "react-native-paper";
 import AppButton from "../components/ui/AppButton";
 import OutlinedSearchInput from "../components/OutlinedSearchInput";
+import ScheduleStock from "../components/ScheduleStock";
 import DashboardGreeting from "../components/DashboardGreeting";
 import ScrollFrame from "../components/ScrollFrame";
 import { getDayKey, formatDayHeader } from "../utils/transactionDayUtils";
@@ -208,6 +209,7 @@ function receivePoFromLog(log, orders = []) {
 }
 
 export default function DashboardScreen({
+  active, canAlert, onScheduleOrder, onSchedule,
   inventory,
   inventoryLoaded = true,
   minQuantity = 30,
@@ -1776,7 +1778,7 @@ export default function DashboardScreen({
         </Pressable>
       </Modal>
 
-      {embeddedInShell && (
+      {embeddedInShell && !(isAdmin && isMobileLayout) && (
         <View style={styles.greetingRow}>
           <DashboardGreeting
             isAdmin={isAdmin}
@@ -1798,7 +1800,7 @@ export default function DashboardScreen({
       )}
 
       {/* Quick actions — mobile only (sidebar covers this on desktop) */}
-      {isMobileLayout &&
+      {!isAdmin && isMobileLayout &&
         (onOpenInventory ||
         onOpenMaterialUsage ||
         onOpenWasteTracking ||
@@ -1942,29 +1944,31 @@ export default function DashboardScreen({
         </View>
       )}
 
-      {isAdmin && (lowStockCount > 0 || recycleDueCount > 0) ? (
+      {isAdmin ? (
         <View style={styles.attentionBlock}>
-          <Text
-            style={[
-              styles.sectionEyebrow,
-              { color: theme.colors.onSurfaceVariant },
-            ]}
-          >
-            Needs attention
-          </Text>
-          <View style={styles.attentionRow}>
-            {lowStockCount > 0 ? (
+          {!isMobileLayout && (
+            <Text style={[styles.sectionEyebrow, {color: theme.colors.onSurfaceVariant}]}>
+              Needs attention
+            </Text>
+          )}
+          <View style={[styles.attentionRow, isMobileLayout ? {flexDirection:"column",flexWrap:"nowrap",gap:12} : {flexDirection:"row-reverse"}]}>
+            <ScheduleStock key={userName} active={active} mobile={isMobileLayout} userName={userName}
+              canAlert={canAlert && !attentionOpen} refreshKey={dataRefreshKey}
+              onOrder={onScheduleOrder} onSchedule={onSchedule}/>
+            <View style={[styles.attentionRow,{flexGrow:1}]}>
+            {lowStockCount > 0 || !isMobileLayout ? (
               <View ref={lowStockChipRef} collapsable={false} style={{ flexGrow: 1 }}>
                 <Pressable
                   testID="usage_low_stock!"
                   onPress={() =>
                     openAttentionPanel("lowStock", lowStockChipRef)
                   }
-                  style={[styles.attentionChip, surfaceCardStyle]}
+                  style={[styles.attentionChip, surfaceCardStyle, isMobileLayout && styles.compactStock]}
                 >
                   <Text
                     style={[
                       styles.attentionValue,
+                      isMobileLayout && {fontSize:16},
                       { color: colors.semantic.lowStockValue },
                     ]}
                   >
@@ -1981,18 +1985,19 @@ export default function DashboardScreen({
                 </Pressable>
               </View>
             ) : null}
-            {recycleDueCount > 0 ? (
+            {recycleDueCount > 0 || !isMobileLayout ? (
               <View ref={recycleChipRef} collapsable={false} style={{ flexGrow: 1 }}>
                 <Pressable
                   testID="usage_recycle_due!"
                   onPress={() =>
                     openAttentionPanel("recycle", recycleChipRef)
                   }
-                  style={[styles.attentionChip, surfaceCardStyle]}
+                  style={[styles.attentionChip, surfaceCardStyle, isMobileLayout && styles.compactStock]}
                 >
                   <Text
                     style={[
                       styles.attentionValue,
+                      isMobileLayout && {fontSize:16},
                       { color: colors.semantic.recycleBannerText },
                     ]}
                   >
@@ -2009,6 +2014,7 @@ export default function DashboardScreen({
                 </Pressable>
               </View>
             ) : null}
+            </View>
           </View>
         </View>
       ) : null}
@@ -2069,6 +2075,7 @@ export default function DashboardScreen({
             style={[
               styles.sectionEyebrow,
               { color: theme.colors.onSurfaceVariant },
+              isAdmin && {fontSize:20, fontWeight:"700", textTransform:"none",letterSpacing:0,color:theme.colors.onSurface,marginBottom:12},
             ]}
           >
             Transaction history
@@ -3041,6 +3048,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: space[2],
   },
+  compactStock: { minWidth: 110, paddingVertical: 8, paddingHorizontal: 10, justifyContent: "center" },
   attentionChip: {
     flexDirection: "row",
     alignItems: "center",
