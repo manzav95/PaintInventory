@@ -44,7 +44,16 @@ function jobMatches(job, row) {
     ].some((v) => normalize(v) === key)
   );
 }
-function scheduleRisk(master, inventory, lines) {
+const dayMs = 86400000;
+function priority(r) {
+  return r.late || r.atRisk ? 0.5 : r.rank;
+}
+function scheduleRisk(
+  master,
+  inventory,
+  lines,
+  { today = master.date, done = () => false } = {},
+) {
   const index = new Map();
   for (const item of inventory) {
     for (const k of keys(item))
@@ -66,31 +75,60 @@ function scheduleRisk(master, inventory, lines) {
         : row.work
           ? 0
           : Math.max(0, 4 - row.day);
+    const job =
+      (row.work ? "WO " : "") +
+      row.job +
+      (row.part && !row.work ? "-" + row.part : "");
+    const seen = new Set();
+    function add(risk) {
+      if (seen.has(risk.id)) return;
+      seen.add(risk.id);
+      const next = {
+        ...risk,
+        job,
+        day: row.day,
+        days,
+        start: row.start,
+        work: row.work,
+        qa: row.qa,
+      };
+      if (!risks.has(risk.id)) risks.set(risk.id, []);
+      risks.get(risk.id).push(next);
+    }
     for (const name of row.finish.split(",").map((v) => v.trim())) {
       if (!name || /^(none|unfinished|multiple|mutliple)$/i.test(name))
         continue;
       const key = normalize(name).replace(/^custom(?=[134]\d{3}$)/, "");
-      if (key === "swag") {
-        const id = "check:accentglaze";
-        if (!risks.has(id) || days < risks.get(id).days)
-          risks.set(id, {
-            id,
-            name: "SWAG · Accent glaze",
-            rank: 4,
-            qty: null,
-            days,
-            job: row.job,
-            work: row.work,
-            start: row.start,
-            day: row.day,
-          });
-      }
+      if (key === "swag")
+        add({
+          id: "check:accentglaze",
+          name: "SWAG · Accent glaze",
+          rank: 4,
+          qty: null,
+        });
       const matches = index.get(aliases.get(key) || key) || [];
       const item = matches.length === 1 ? matches[0] : null;
-      const job =
-        (row.work ? "WO " : "") +
-        row.job +
-        (row.part && !row.work ? "-" + row.part : "");
+      if (
+        /^1\d{3}$/.test(key) &&
+        item?.type !== "stain" &&
+        row.codes?.includes(key)
+      ) {
+        const sample = row.work
+          ? "Work order"
+          : done(row, key)
+            ? "Ready"
+            : row.day < 0
+              ? "Upcoming"
+              : "Sample needed";
+        add({
+          id: "sample:" + key,
+          name: "#" + key,
+          qty: null,
+          rank: sample === "Sample needed" ? 2 : 5,
+          sample,
+        });
+        continue;
+      }
       const valid =
         item && item.quantity != null && Number.isFinite(Number(item.quantity));
       const qty = valid ? Number(item.quantity) : null;
@@ -100,18 +138,34 @@ function scheduleRisk(master, inventory, lines) {
           ? 7
           : 3
         : null;
-      const incoming = item
-        ? lines
-            .filter(
-              (l) =>
-                l.item_id === item.id &&
-                (!custom.test(item.type) || jobMatches(l.job_name, row)),
-            )
-            .reduce(
-              (n, l) => n + Math.max(0, l.quantity - l.received_quantity),
-              0,
-            )
-        : 0;
+      const pending = lines.filter(
+        (l) =>
+          item &&
+          l.item_id === item.id &&
+          l.quantity > l.received_quantity &&
+          (!custom.test(item.type) || jobMatches(l.job_name, row)),
+      );
+      const incoming = pending.reduce(
+        (n, l) => n + (l.quantity - l.received_quantity),
+        0,
+      );
+      const eta = Math.min(
+        ...pending
+          .map(
+            (l) =>
+              Date.parse(l.placed) + (Number(l.lead_time_days) || lead) * dayMs,
+          )
+          .filter(Number.isFinite),
+      );
+      const due = Number.isFinite(eta)
+        ? new Date(eta).toISOString().slice(0, 10)
+        : null;
+      const late = due ? Math.max(0, (Date.parse(today) - eta) / dayMs) : 0;
+      const atRisk =
+        !!due &&
+        !late &&
+        qty === 0 &&
+        eta > Date.parse(master.date) + days * dayMs;
       const rank = !valid
         ? 4
         : qty <= 0
@@ -124,8 +178,11 @@ function scheduleRisk(master, inventory, lines) {
             ? 2
             : 5;
       const id = item ? "item:" + item.id : "check:" + key;
-      const next = {
+      add({
         id,
+        due,
+        late,
+        atRisk,
         itemId: item?.id,
         name: item?.name || name,
         rank,
@@ -134,23 +191,35 @@ function scheduleRisk(master, inventory, lines) {
         lead,
         days,
         incoming,
-        job,
-        day: row.day,
-        start: row.start,
-        work: row.work,
-      };
-      const old = risks.get(id);
-      if (!old || rank < old.rank || (rank === old.rank && days < old.days))
-        risks.set(id, next);
+      });
     }
   }
+  const compare = (a, b) =>
+    priority(a) - priority(b) ||
+    a.days - b.days ||
+    a.name.localeCompare(b.name);
   return {
     date: master.date,
     stale: master.stale,
-    rows: [...risks.values()].sort(
-      (a, b) =>
-        a.rank - b.rank || a.days - b.days || a.name.localeCompare(b.name),
-    ),
+    rows: [...risks.values()]
+      .map((group) => {
+        group.sort(compare);
+        const jobs = group.map(
+          ({ job, day, qa, work, sample, due, late, atRisk, incoming }) => ({
+            job,
+            day,
+            qa,
+            work,
+            sample,
+            due,
+            late,
+            atRisk,
+            incoming,
+          }),
+        );
+        return { ...group[0], jobs };
+      })
+      .sort(compare),
   };
 }
 module.exports = { scheduleRisk };

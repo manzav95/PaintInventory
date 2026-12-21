@@ -29,6 +29,7 @@ export default function ScheduleStock({
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(null);
   const [retry, setRetry] = useState(0);
+  const [expanded, setExpanded] = useState({});
   const date = data?.date;
   const storageKey = "@schedule_stock:" + userName;
   useEffect(() => {
@@ -96,14 +97,17 @@ export default function ScheduleStock({
   const red = dark ? "#ff998e" : "#a4241b",
     amber = dark ? "#efc468" : "#834c00",
     blue = dark ? "#9ac6ff" : "#245897";
+  const green = dark ? "#77d7ba" : "#126143";
   const tone = (r) =>
-    r.rank === 0
-      ? red
-      : r.rank <= 2
-        ? amber
-        : r.rank === 3
-          ? blue
-          : c.onSurfaceVariant;
+    r.sample === "Ready"
+      ? green
+      : r.late || r.atRisk || r.rank === 0
+        ? red
+        : r.rank <= 2
+          ? amber
+          : r.rank === 3
+            ? blue
+            : c.onSurfaceVariant;
   const edge = { borderColor: c.outlineVariant, backgroundColor: c.surface };
   function dismiss() {
     const ids = [...new Set([...(dismissed || []), ...urgent.map(signature)])];
@@ -117,15 +121,18 @@ export default function ScheduleStock({
     setOpen(false);
     onOrder(r.name);
   }
-  const context = (r) =>
-    (r.work ? "" : "Job #") + r.job + "  ·  Day " + r.day;
-  const status = data?.stale
-    ? "Last master " + date + " · Verify before ordering"
-    : data
-      ? "Master " + date
-      : failed
-        ? "Stock check unavailable"
-        : "Checking schedule…";
+  const context = (r) => (r.work ? "" : "Job #") + r.job + "  ·  Day " + r.day;
+  const prettyDate = (iso) =>
+    new Date(iso + "T12:00:00").toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  const status = data
+    ? "Maste Date: " + prettyDate(date)
+    : failed
+      ? "Stock check unavailable"
+      : "Checking schedule…";
   const entry = (r, full) => (
     <Pressable
       key={r.id}
@@ -135,7 +142,7 @@ export default function ScheduleStock({
           setOpen(true);
           return;
         }
-        if (r.rank < 3) {
+        if (!r.sample && r.rank < 3) {
           order(r);
           return;
         }
@@ -150,37 +157,184 @@ export default function ScheduleStock({
       <View style={s.flex}>
         <Text style={s.name}>{r.name}</Text>
         <Text style={[s.small, { color: c.onSurfaceVariant }]}>
-          {context(r)}
+          {full && r.jobs
+            ? r.jobs.length + " open job" + (r.jobs.length === 1 ? "" : "s")
+            : context(r)}
         </Text>
-        {full && r.lead && (
+        {full && !!r.lead && !r.due && (
           <Text style={[s.small, { color: c.onSurfaceVariant }]}>
-            {r.lead}d lead ·{" "}
             {r.days ? "Needed in ~" + r.days + "d" : "Needed now"}
           </Text>
         )}
       </View>
       <View style={{ alignItems: "flex-end", gap: 4 }}>
-        <Text style={[s.label, { color: tone(r) }]}>{statuses[r.rank]}</Text>
-        <Text style={[s.small, { color: c.onSurfaceVariant }]}>
-          {r.qty === null
-            ? "Verify item"
-            : r.qty +
-              " gal" +
-              (r.incoming
-                ? " · +" + r.incoming + " due"
-                : r.rank < 2
-                  ? " · No PO"
-                  : r.rank === 2
-                    ? " · Min " + r.min
-                    : "")}
+        <Text style={[s.label, { color: tone(r) }]}>
+          {r.sample ||
+            (r.late
+              ? "On order · Late"
+              : r.atRisk
+                ? "Due after finishing"
+                : statuses[r.rank])}
         </Text>
-        {full && r.rank < 3 && (
+        <Text style={[s.small, { color: c.onSurfaceVariant }]}>
+          {r.sample
+            ? "Custom stain"
+            : r.qty === null
+              ? "Verify item"
+              : r.qty +
+                " gal" +
+                (r.incoming
+                  ? " · +" + r.incoming + " due"
+                  : r.rank < 2
+                    ? " · No PO"
+                    : r.rank === 2
+                      ? " · Min " + r.min
+                      : "")}
+        </Text>
+        {full && !r.sample && r.rank < 3 && (
           <Text style={[s.label, { color: c.primary }]}>Review order</Text>
         )}
       </View>
       <Icon source="chevron-right" size={16} color={c.onSurfaceVariant} />
     </Pressable>
   );
+  const detail = (r) => {
+    const jobs = r.jobs || [];
+    const more = jobs.length - 4;
+    return (
+      <View key={r.id} style={{ marginBottom: 14 }}>
+        <View
+          style={{
+            backgroundColor:
+              r.late || r.atRisk
+                ? dark
+                  ? "#402630"
+                  : "#ffefef"
+                : c.surfaceVariant,
+            borderRadius: 10,
+            overflow: "hidden",
+          }}
+        >
+          {entry(r, true)}
+        </View>
+        {jobs.slice(0, expanded[r.id] ? jobs.length : 4).map((job, i) => (
+          <View
+            key={i}
+            style={{
+              paddingHorizontal: 6,
+              paddingVertical: 12,
+              gap: 9,
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderColor: c.outlineVariant,
+            }}
+          >
+            <View style={[s.heading, { flexWrap: "wrap" }]}>
+              <Text style={s.label}>
+                {job.work ? "" : "Job #"}
+                {job.job}
+              </Text>
+              {!!job.sample && !job.work && (
+                <Text
+                  style={[
+                    s.label,
+                    { color: job.sample === "Ready" ? green : amber },
+                  ]}
+                >
+                  {job.sample}
+                </Text>
+              )}
+              <Text style={[s.small, { color: c.onSurfaceVariant }]}>
+                Day {job.day}
+              </Text>
+            </View>
+            {!!job.due && (
+              <Text
+                style={[
+                  s.label,
+                  { color: job.late || job.atRisk ? red : blue },
+                ]}
+              >
+                Due {prettyDate(job.due)}
+                {job.late
+                  ? " · " +
+                    job.late +
+                    " day" +
+                    (job.late === 1 ? "" : "s") +
+                    " overdue"
+                  : job.atRisk
+                    ? " · After expected finishing"
+                    : ""}
+              </Text>
+            )}
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              {job.qa.map((v, k) => {
+                const color =
+                  v === null
+                    ? c.onSurfaceVariant
+                    : v === 100
+                      ? green
+                      : v === 0
+                        ? amber
+                        : blue;
+                return (
+                  <View key={k} style={s.flex}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        flexWrap: "wrap",
+                        columnGap: 3,
+                      }}
+                    >
+                      <Text style={[s.small, { color: c.onSurfaceVariant }]}>
+                        {["Doors", "Molding", "Cabinets"][k]}
+                      </Text>
+                      <Text style={[s.small, { fontWeight: "700", color }]}>
+                        {v === null ? "N/A" : v + "%"}
+                      </Text>
+                    </View>
+                    {v !== null && (
+                      <View
+                        style={{
+                          height: 4,
+                          backgroundColor: c.outlineVariant,
+                          borderRadius: 2,
+                        }}
+                      >
+                        <View
+                          style={{
+                            height: 4,
+                            borderRadius: 2,
+                            backgroundColor: color,
+                            width: v + "%",
+                          }}
+                        />
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ))}
+        {more > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              setExpanded((old) => ({ ...old, [r.id]: !old[r.id] }))
+            }
+            style={{ padding: 12, alignItems: "center" }}
+          >
+            <Text style={[s.label, { color: c.primary }]}>
+              {expanded[r.id]
+                ? "Show fewer jobs"
+                : "Show " + more + " more job" + (more === 1 ? "" : "s")}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+    );
+  };
   const first = urgent[0];
   return (
     <>
@@ -201,7 +355,7 @@ export default function ScheduleStock({
           </View>
           <Text
             style={{
-              color: data?.stale || failed ? amber : c.onSurfaceVariant,
+              color: failed ? amber : c.onSurfaceVariant,
               fontSize: 13,
             }}
           >
@@ -237,9 +391,7 @@ export default function ScheduleStock({
           )}
           {issues.length > (first ? 1 : 0) && (
             <View style={[s.list, edge]}>
-              {issues
-                .slice(first ? 1 : 0, 3)
-                .map((r) => entry(r, false))}
+              {issues.slice(first ? 1 : 0, 3).map((r) => entry(r, false))}
             </View>
           )}
           {data && !issues.length && (
@@ -270,9 +422,7 @@ export default function ScheduleStock({
                 ? "…"
                 : first
                   ? urgent.length + " urgent"
-                  : data.stale
-                    ? "Verify date"
-                    : issues.length + " to check"}
+                  : issues.length + " to check"}
           </Text>
         </Pressable>
       )}
@@ -303,22 +453,18 @@ export default function ScheduleStock({
                 style={{ margin: 0 }}
               />
             </View>
-            <Text style={{ color: data?.stale ? amber : c.onSurfaceVariant }}>
-              {status}
-            </Text>
+            <Text style={{ color: c.onSurfaceVariant }}>{status}</Text>
             {popup ? (
               <Text>
                 No stock or pending PO for these scheduled colors. Review before
                 ordering.
               </Text>
-            ) : (
-              <Text style={s.small}>
-                7 days for custom paint and all stains · 3 days for standard
-                paint and clears. Earliest at-risk job shown per color.
-              </Text>
-            )}
-            <ScrollView style={{ flexShrink: 1 }}>
-              {(popup ? urgent : rows).map((r) => entry(r, true))}
+            ) : null}
+            <ScrollView
+              style={{ flexShrink: 1 }}
+              contentContainerStyle={{ paddingBottom: 4 }}
+            >
+              {popup ? urgent.map((r) => entry(r, true)) : rows.map(detail)}
             </ScrollView>
             {popup ? (
               <AppButton onPress={dismiss}>Dismiss for today</AppButton>

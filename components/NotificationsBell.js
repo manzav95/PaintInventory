@@ -15,6 +15,7 @@ import {
   Platform,
 } from "react-native";
 import {
+  Icon,
   IconButton,
   Text,
   Divider,
@@ -37,6 +38,15 @@ import {
 } from "../utils/notificationDismissals";
 import ScrollFrame from "./ScrollFrame";
 
+const categoryIcons = {
+  user_messages: "bell-outline",
+  messages: "message-text-outline",
+  waste: "delete-outline",
+  recycle: "recycle",
+  back_orders: "package-variant-closed",
+  late_orders: "truck-alert-outline",
+  low_stock: "water-minus-outline",
+};
 const PANEL_WIDTH = 340;
 const PANEL_MAX_HEIGHT = 420;
 const LIST_MAX_HEIGHT = 260;
@@ -154,8 +164,8 @@ export default function NotificationsBell({
         color: colors.brand.accent,
         detail:
           pendingFeedbackCount === 1
-            ? "1 new message. Open Messages to review."
-            : `${pendingFeedbackCount} new messages. Open Messages to review.`,
+            ? "New message to review"
+            : `New messages to review`,
         onPress: () => {
           setVisible(false);
           onOpenMessages();
@@ -184,7 +194,7 @@ export default function NotificationsBell({
     if (isAdmin && recycleDueCount > 0 && onOpenRecycleDue) {
       items.push({
         id: "recycle",
-        title: "Paint Need to Recycle",
+        title: "Recycle due",
         count: recycleDueCount,
         color: colors.semantic.recycleBannerText,
         detail: "Custom paint or stain at or past recycle due date",
@@ -260,9 +270,7 @@ export default function NotificationsBell({
 
   const activeNotifications = useMemo(
     () =>
-      allNotifications.filter(
-        (n) => n.persist || !dismissedIds.includes(n.id),
-      ),
+      allNotifications.filter((n) => n.persist || !dismissedIds.includes(n.id)),
     [allNotifications, dismissedIds],
   );
 
@@ -374,9 +382,7 @@ export default function NotificationsBell({
         Cleared for today. Open again tomorrow if issues remain.
       </Text>
     ) : activeNotifications.length === 0 ? (
-      <Text
-        style={[styles.emptyMsg, { color: theme.colors.onSurfaceVariant }]}
-      >
+      <Text style={[styles.emptyMsg, { color: theme.colors.onSurfaceVariant }]}>
         {hasUnderlyingAlerts
           ? "No active alerts."
           : "Nothing needs attention right now."}
@@ -384,7 +390,8 @@ export default function NotificationsBell({
     ) : (
       <ScrollFrame
         bordered={false}
-        maxHeight={LIST_MAX_HEIGHT}
+        fill={isMobilePortrait}
+        maxHeight={isMobilePortrait ? undefined : LIST_MAX_HEIGHT}
         contentContainerStyle={styles.listContent}
       >
         {activeNotifications.map((n, index) => (
@@ -402,11 +409,19 @@ export default function NotificationsBell({
                 },
               ]}
             >
-              <View
-                style={[styles.countPill, { backgroundColor: n.color }]}
-              >
-                <Text style={styles.countPillText}>{n.count}</Text>
-              </View>
+              <Icon
+                source={categoryIcons[n.id] || "bell-outline"}
+                size={21}
+                color={
+                  theme.dark
+                    ? n.id === "late_orders"
+                      ? "#ff998e"
+                      : n.id === "recycle"
+                        ? "#ffb47c"
+                        : "#a7c9fa"
+                    : theme.colors.onSurfaceVariant
+                }
+              />
               <View style={styles.rowText}>
                 <Text
                   style={[styles.rowTitle, { color: theme.colors.onSurface }]}
@@ -434,17 +449,24 @@ export default function NotificationsBell({
                     Email low stock list
                   </AppButton>
                 ) : null}
-                {n.onPress ? (
-                  <Text
-                    style={[
-                      styles.rowAction,
-                      { color: theme.colors.primary },
-                    ]}
-                  >
-                    Tap to view
-                  </Text>
-                ) : null}
               </View>
+              <Text
+                style={{
+                  fontWeight: "700",
+                  fontSize: 17,
+                  fontVariant: ["tabular-nums"],
+                  color: theme.colors.onSurface,
+                }}
+              >
+                {n.count}
+              </Text>
+              {n.onPress && (
+                <Icon
+                  source="chevron-right"
+                  size={18}
+                  color={theme.colors.onSurfaceVariant}
+                />
+              )}
             </Pressable>
           </React.Fragment>
         ))}
@@ -476,24 +498,15 @@ export default function NotificationsBell({
           visible={visible}
           onDismiss={() => setVisible(false)}
           title="Notifications"
-          detent="standard"
-          subtitle={
-            isAdmin
-              ? "Clears your admin alerts for today on this device only."
-              : "Clears your alerts for today on this device. Admin alerts are not affected."
-          }
+          detent="half"
+          scroll={false}
           footer={
-            <View style={{ gap: 8 }}>
-              {hasUnderlyingAlerts &&
-              activeNotifications.some((n) => !n.persist) ? (
-                <AppButton mode="outlined" onPress={handleDismissToday}>
-                  Clear for today
-                </AppButton>
-              ) : null}
-              <AppButton mode="outlined" onPress={() => setVisible(false)}>
-                Close
+            hasUnderlyingAlerts &&
+            activeNotifications.some((n) => !n.persist) ? (
+              <AppButton mode="outlined" onPress={handleDismissToday}>
+                Clear for today on this device
               </AppButton>
-            </View>
+            ) : null
           }
         >
           {notificationList}
@@ -739,24 +752,11 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     paddingVertical: 10,
     paddingHorizontal: 8,
     borderRadius: 6,
     gap: 10,
-  },
-  countPill: {
-    minWidth: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 6,
-  },
-  countPillText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 14,
   },
   rowText: {
     flex: 1,
@@ -770,11 +770,6 @@ const styles = StyleSheet.create({
   rowDetail: {
     fontSize: 12,
     lineHeight: 16,
-  },
-  rowAction: {
-    fontSize: 11,
-    marginTop: 4,
-    fontWeight: "600",
   },
   emailBtn: {
     marginTop: 8,

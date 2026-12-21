@@ -104,3 +104,52 @@ test("shop-specific ambiguous abbreviations", () => {
     4,
   );
 });
+
+test("completed finishing work cannot trigger a stock row or urgent alert", () => {
+  const done = { ...base, day: 4, qa: [100, 100, 100] };
+  assert.equal(run(done), undefined);
+  assert.equal(run({ ...done, work: true, finish: "SWAG" }), undefined);
+  for (const qa of [
+    [99, 100, 100],
+    [100, 99, 100],
+    [100, 100, 99],
+  ]) {
+    const open = { ...base, job: "60002", qa };
+    const { rows } = scheduleRisk(
+      { rows: [done, open], date: base.start },
+      [item],
+      [],
+    );
+    assert.deepEqual(
+      rows.map((r) => r.job),
+      ["60002"],
+    );
+    assert.equal(rows[0].rank, 0);
+  }
+});
+test("late delivery is distinct from an on-time PO arriving after production", () => {
+  const check = (placed) =>
+    run({}, {}, [{ ...line, placed, lead_time_days: 7 }]);
+  assert.equal(check("2026-12-02").late, 7);
+  assert.equal(check("2026-12-09").late, 0);
+  assert.equal(check("2026-12-12").atRisk, false);
+  assert.equal(check("2026-12-13").atRisk, true);
+});
+test("group every open job, keeping sample readiness specific to one job", () => {
+  const stain = { ...base, finish: "Custom 1517", codes: ["1517"] };
+  const rows = [
+    stain,
+    { ...stain, job: "60002" },
+    { ...stain, work: true, job: "100001" },
+  ];
+  const [r] = scheduleRisk({ date: base.start, rows }, [], [], {
+    done: (row) => row.job === base.job,
+  }).rows;
+  assert.equal(r.sample, "Sample needed");
+  assert.deepEqual(r.jobs.map((j) => j.sample).sort(), [
+    "Ready",
+    "Sample needed",
+    "Work order",
+  ]);
+  assert.deepEqual(r.jobs[0].qa, base.qa);
+});

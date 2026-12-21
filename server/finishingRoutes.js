@@ -97,14 +97,24 @@ function registerFinishing(app, { pool }, readMaster = download) {
     if (req.finisher.role !== "admin") return res.sendStatus(403);
     try {
       const master = await schedule();
-      const [stock, orders] = await Promise.all([
+      const [stock, orders, samples] = await Promise.all([
         pool.query(`SELECT id,name,color_label,type,quantity,"minQuantity" FROM items
           WHERE type IN ('paint','clear','stain','custom_paint','custom_stain')`),
-        pool.query(`SELECT ol.item_id,ol.job_name,ol.quantity,ol.received_quantity FROM order_lines ol
+        pool.query(`SELECT ol.item_id,ol.job_name,ol.quantity,ol.received_quantity,left(o.placed_at,10) AS placed,o.lead_time_days FROM order_lines ol
           JOIN orders o ON o.id=ol.order_id WHERE o.status='open' AND ol.quantity>ol.received_quantity`),
+        pool.query("SELECT sample_key FROM finishing_samples"),
       ]);
+      const completed = new Set(samples.rows.map((s) => s.sample_key));
       res.json(
-        require("./scheduleRisk").scheduleRisk(master, stock.rows, orders.rows),
+        require("./scheduleRisk").scheduleRisk(
+          master,
+          stock.rows,
+          orders.rows,
+          {
+            today: pacificDate(),
+            done: (row, code) => completed.has(sampleKey(row, code)),
+          },
+        ),
       );
     } catch (e) {
       console.error("Schedule stock check", e.message);

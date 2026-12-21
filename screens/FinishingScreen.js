@@ -74,7 +74,7 @@ function Job({ row, mode, onSample, onFormula, busy }) {
               disabled={busy}
               onPress={() => onSample(row)}
             >
-              {row.done ? "Reopen" : "Mark made"}
+              {row.done ? "Reopen" : "Mark done"}
             </AppButton>
           )}
         </View>
@@ -93,7 +93,7 @@ function Job({ row, mode, onSample, onFormula, busy }) {
           {row.archived
             ? "Archived · " + start
             : "Day " + day + " · " + stamp(start) + " · Order " + row.order}
-          {row.done ? " · Made " + new Date(row.done).toLocaleDateString() : ""}
+          {row.done ? " · Done " + new Date(row.done).toLocaleDateString() : ""}
           {work && day > 2 && qa.some((v) => v !== null && v < 100)
             ? "   ·   Past 2 days"
             : ""}
