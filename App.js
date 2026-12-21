@@ -114,6 +114,7 @@ const WEB_SCREEN_HASH = {
   orders: '/orders',
   stainFormulas: '/stain-formulas',
   finishing: '/finishing',
+  stainSamples: '/stain-samples',
   jobSearch: '/job-search',
   dataSheets: '/data-sheets',
   messages: '/messages',
@@ -136,6 +137,7 @@ const WEB_HASH_SCREEN = {
   '/orders': 'orders',
   '/stain-formulas': 'stainFormulas',
   '/finishing': 'finishing',
+  '/stain-samples': 'stainSamples',
   '/job-search': 'jobSearch',
   '/data-sheets': 'dataSheets',
   '/messages': 'messages',
@@ -218,8 +220,7 @@ export default function App() {
       layout: showPersistentSidebar ? 'desktop' : 'compact',
     });
   }, [isWeb, sessionReady, userName, currentScreen, previewStandardView, updateRequired, isAdmin, isSales, showPersistentSidebar]);
-  const [finishTab, setFinishTab] = useState('Today');
-  const sampleAlerts = useSampleAlert(userName, sessionReady && isAdmin && currentScreen !== 'finishing');
+  const sampleAlerts = useSampleAlert(userName, sessionReady && isAdmin && currentScreen !== 'stainSamples');
   const actorName = isAdminAccount(userName) ? 'Admin' : (userName || 'unknown');
   const [pendingFeedbackCount, setPendingFeedbackCount] = useState(0);
   const [userMessageCount, setUserMessageCount] = useState(0);
@@ -388,7 +389,6 @@ export default function App() {
 
   const navigateTo = (screen, options = {}) => {
     setNavDrawerOpen(false);
-    if (screen === 'finishing') setFinishTab(options.finishTab || 'Today');
     if (isSales && !salesCanOpenScreen(screen)) {
       return;
     }
@@ -490,6 +490,7 @@ export default function App() {
         stockPlanning: 'Stock & week order',
         stainFormulas: 'Formulas',
         finishing: 'Finishing',
+        stainSamples: 'Stain samples',
         jobSearch: 'Job search',
         dataSheets: 'Data sheets',
         messages: 'Messages',
@@ -2247,8 +2248,9 @@ export default function App() {
         // Kept mounted separately so the list loads once.
         return null;
       case 'finishing':
+      case 'stainSamples':
         return isSales ? null : (
-          <FinishingScreen initialTab={finishTab} refreshKey={dataRefreshKey}
+          <FinishingScreen key={currentScreen} samples={currentScreen === 'stainSamples'} refreshKey={dataRefreshKey}
             onFormula={(formulaFocusId) => navigateTo('stainFormulas', { formulaFocusId })} />
         );
       case 'jobSearch':
@@ -2481,10 +2483,10 @@ export default function App() {
         }
         lockMainScroll={currentScreen === 'settings' && isWebDesktop}
         statusBanner={
-          isAdmin && sampleAlerts.length && currentScreen !== 'finishing' ? (
+          isAdmin && sampleAlerts.length && currentScreen !== 'stainSamples' ? (
             <TouchableOpacity accessibilityRole="button"
               style={{ backgroundColor: '#FFE7AC', padding: 12 }}
-              onPress={() => navigateTo('finishing', { finishTab: 'Stains' })}>
+              onPress={() => navigateTo('stainSamples')}>
               <Text style={{ color: '#462F08', fontWeight: '700', textAlign: 'center' }}>
                 Day 0 · Make stain samples for {sampleAlerts.join(', ')}  ›
               </Text>

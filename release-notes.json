@@ -1,7 +1,3 @@
 {
-  "changes": [
-    "On a phone, item details opens as a full-page bottom sheet with Delete (red text) on the left and Save on the right.",
-    "Receive PO lines have a simple check button. Tap it when a line came in complete and it turns gold.",
-    "The Receive button stays grayed out until you enter a quantity on at least one line."
-  ]
+  "changes": ["Stain samples now has its own menu entry. Search the finishing schedule by color, job or material."]
 }

@@ -215,6 +215,12 @@ export default function AppSidebar({
             onPress={() => onNavigate("finishing")}
           />
           <NavButton
+            label="Stain samples"
+            icon="palette-outline"
+            active={currentScreen === "stainSamples"}
+            onPress={() => onNavigate("stainSamples")}
+          />
+          <NavButton
             label="Lineup"
             icon="clipboard-list-outline"
             active={currentScreen === "lineup"}

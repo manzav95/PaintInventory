@@ -165,11 +165,10 @@ function Job({ row, mode, onSample, onFormula, busy }) {
   );
 }
 
-export default function FinishingScreen({ initialTab, refreshKey, onFormula }) {
+export default function FinishingScreen({ samples, refreshKey, onFormula }) {
   const { colors } = useTheme();
-  const [tab, setTab] = useState(initialTab);
+  const [tab, setTab] = useState(samples ? "Stains" : "Today");
   const [scope, setScope] = useState("Due");
-  const [selected, selectFinish] = useState("");
   const [query, setQuery] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -212,13 +211,7 @@ export default function FinishingScreen({ initialTab, refreshKey, onFormula }) {
       .join(" ")
       .toLowerCase()
       .includes(query.trim().toLowerCase());
-  const rows = (data?.rows || [])
-    .filter(matches)
-    .filter(
-      (r) =>
-        !selected ||
-        r.finish.split(",").some((name) => finishKey(name) === selected),
-    );
+  const rows = (data?.rows || []).filter(matches);
   const q = plan(rows);
   const stains = (data?.stains || []).filter(matches);
   const paints = (data?.paints || []).filter(matches);
@@ -274,13 +267,13 @@ export default function FinishingScreen({ initialTab, refreshKey, onFormula }) {
     </View>
   );
   const display = groups.flatMap((g) => g[1]);
-  const finishes = new Map();
+  const finishes = new Set();
   for (const row of display) {
     for (const part of row.finish.split(",")) {
       const name = part.trim();
       if (!name || /^(none|unfinished)$/i.test(name)) continue;
       const key = finishKey(name);
-      if (!finishes.has(key)) finishes.set(key, name);
+      finishes.add(key);
     }
   }
   return (
@@ -288,7 +281,7 @@ export default function FinishingScreen({ initialTab, refreshKey, onFormula }) {
       <View style={s.line}>
         <View style={{ flexGrow: 1 }}>
           <Text variant="headlineSmall" style={{ fontWeight: "700" }}>
-            Finishing
+            {samples ? "Stain samples" : "Finishing schedule"}
           </Text>
           <Text>
             {data
@@ -325,22 +318,19 @@ export default function FinishingScreen({ initialTab, refreshKey, onFormula }) {
               unverified.
             </Text>
           )}
-          {tabs(["Today", "Paints", "Stains", "Master"], tab, (n) => {
-            setTab(n);
-            selectFinish("");
-            setQuery("");
-          })}
-          {tab === "Stains" &&
-            tabs(["Due", "Future", "Completed", "Other"], scope, setScope)}
+          {samples
+            ? tabs(["Due", "Future", "Completed", "Other"], scope, setScope)
+            : tabs(["Today", "Paints", "Master"], tab, (next) => {
+                setTab(next);
+                setQuery("");
+              })}
           <TextInput
             placeholder="Search color, job or material"
             placeholderTextColor={colors.onSurfaceVariant}
             accessibilityLabel="Search color, job or material"
             value={query}
-            onChangeText={(text) => {
-              selectFinish("");
-              setQuery(text);
-            }}
+            onChangeText={setQuery}
+            clearButtonMode="while-editing"
             style={[
               s.search,
               {
@@ -358,54 +348,8 @@ export default function FinishingScreen({ initialTab, refreshKey, onFormula }) {
                 LF
               </Text>
               <Text style={{ color: colors.onSurfaceVariant }}>
-                Estimate for the report date. Includes unfinished Day 4 jobs,
-                older open work, early QA activity and work orders. LF covers
-                whole jobs, not remaining footage.
+                Estimated workload · LF includes each job’s full footage.
               </Text>
-              <View style={s.line}>
-                {(query || selected) !== "" && (
-                  <AppButton
-                    compact
-                    onPress={() => {
-                      selectFinish("");
-                      setQuery("");
-                    }}
-                  >
-                    Clear filter
-                  </AppButton>
-                )}
-                {[...finishes].map(([key, name]) => (
-                  <Pressable
-                    key={key}
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setQuery("");
-                      selectFinish(selected === key ? "" : key);
-                    }}
-                    style={{
-                      paddingVertical: 8,
-                      paddingHorizontal: 12,
-                      borderRadius: 7,
-                      backgroundColor:
-                        selected === key
-                          ? colors.primary
-                          : colors.surfaceVariant,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontWeight: "600",
-                        color:
-                          selected === key
-                            ? colors.onPrimary
-                            : colors.onSurfaceVariant,
-                      }}
-                    >
-                      {name}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
             </>
           )}
           {tab === "Stains" && (

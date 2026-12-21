@@ -19,6 +19,7 @@ export const SCREEN_TITLES = {
   materialUsage: "Material Usage",
   wasteTracking: "Waste Tracking",
   finishing: "Finishing",
+  stainSamples: "Stain samples",
   lineup: "Lineup",
   reports: "Reports",
   overview: "Overview",
