@@ -63,3 +63,26 @@ test("ignore samples and completed work, separate low, uncertain and stocked col
   assert.equal(run({}, { quantity: 2 }).rank, 5);
   assert.equal(run({ work: true }).days, 0);
 });
+test("schedule shorthand resolves to inventory and groups duplicate names", () => {
+  const stock = [
+    ["Super White", "paint"],
+    ["Southwest Cherry", "stain"],
+    ["Clear - 10 Sheen", "clear"],
+    ["White Dove", "paint"],
+    ["Swiss Coffee", "paint"],
+    ["New World", "stain"],
+    ["Stormy Sky", "paint"],
+  ].map(([name, type], id) => ({ name, type, id, quantity: 0 }));
+  const finish =
+    "SU, SW, SWC, SW/SWC, Southwestern Cherry, C-10, Clear 10, WD, SC, NW, SS";
+  const { rows } = scheduleRisk(
+    { rows: [{ ...base, finish }], date: base.start },
+    stock,
+    [],
+  );
+  assert.equal(rows.length, stock.length);
+  assert.ok(rows.every((r) => r.rank === 0));
+  assert.equal(run({ finish: "SW" }, stock[0]).rank, 4);
+  assert.equal(run({ finish: "SW" }, stock[1]).lead, 7);
+  assert.equal(run({ finish: "SU" }, stock[0]).lead, 3);
+});

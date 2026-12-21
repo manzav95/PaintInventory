@@ -4,6 +4,19 @@ const normalize = (value) =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
 const custom = /^custom_/;
+// Schedule shorthand is specific to the shop. Never infer it from initials.
+const aliases = new Map([
+  ["su", "superwhite"],
+  ["sw", "southwestcherry"],
+  ["swc", "southwestcherry"],
+  ["swswc", "southwestcherry"],
+  ["southwesterncherry", "southwestcherry"],
+  ["c10", "clear10"],
+  ["wd", "whitedove"],
+  ["sc", "swisscoffee"],
+  ["nw", "newworld"],
+  ["ss", "stormysky"],
+]);
 function keys(item) {
   const result = [item.name, item.color_label].filter(Boolean).map(normalize);
   const code = item.name.match(/(?:^#?|\(#)([134]\d{3})\)?$/)?.[1];
@@ -52,7 +65,7 @@ function scheduleRisk(master, inventory, lines) {
       if (!name || /^(none|unfinished|multiple|mutliple)$/i.test(name))
         continue;
       const key = normalize(name).replace(/^custom(?=[134]\d{3}$)/, "");
-      const matches = index.get(key) || [];
+      const matches = index.get(aliases.get(key) || key) || [];
       const item = matches.length === 1 ? matches[0] : null;
       const job =
         (row.work ? "WO " : "") +
