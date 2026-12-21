@@ -148,8 +148,13 @@ export default function PullToRefresh({
       return isScrollTreeAtTop(scrollNode);
     };
 
+    const typing = () => {
+      const tag = String(document.activeElement?.tagName || "").toLowerCase();
+      return tag === "input" || tag === "textarea";
+    };
+
     const canStart = () =>
-      !disabledRef.current && !refreshingRef.current && atTop();
+      !disabledRef.current && !refreshingRef.current && !typing() && atTop();
 
     const applyPull = (dy) => {
       const next = Math.min(MAX_PULL, Math.max(0, dy * RESISTANCE));

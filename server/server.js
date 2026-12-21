@@ -1424,7 +1424,7 @@ app.post('/api/orders/:id/receive', async (req, res) => {
     if (isNaN(orderId)) return res.status(400).json({ success: false, error: 'Invalid order ID' });
     const { itemId, quantity } = req.body;
     if (!itemId || quantity == null) return res.status(400).json({ success: false, error: 'itemId and quantity are required' });
-    const receiveQty = Math.max(0, Math.round(parseFloat(quantity) * 2) / 2 || 0);
+    const receiveQty = Math.max(0, Math.round(parseFloat(quantity) * 4) / 4 || 0);
     if (receiveQty <= 0) return res.status(400).json({ success: false, error: 'Quantity must be greater than 0' });
     const result = await db.receiveOrderLine(orderId, String(itemId).trim(), receiveQty);
     if (!result.success) return res.status(result.error === 'Order not found' ? 404 : 400).json(result);

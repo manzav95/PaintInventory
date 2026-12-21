@@ -14,6 +14,7 @@ import UserMenuAvatar from "./UserMenuAvatar";
 import BrandLogo from "./BrandLogo";
 import PullToRefresh from "./PullToRefresh";
 import MobileTabBar from "./MobileTabBar";
+import { useWebKeyboard } from "../utils/useKeyboardBottomInset";
 
 const DRAWER_MS = 200;
 
@@ -83,7 +84,8 @@ export default function AppShell({
   const theme = useTheme();
   const { enablePullToRefresh } = useAppLayout();
   const mobile = !showPersistentSidebar;
-  const showTabBar = mobile && !isSales;
+  const keyboard = useWebKeyboard();
+  const showTabBar = mobile && !isSales && !keyboard.open;
   const mainHostRef = useRef(null);
   const usePullToRefresh = enablePullToRefresh && !disablePullToRefresh;
   const showRefreshButton = !enablePullToRefresh;
@@ -345,7 +347,10 @@ export default function AppShell({
           <View
             ref={mainHostRef}
             collapsable={false}
-            style={styles.mainHost}
+            style={[
+              styles.mainHost,
+              keyboard.inset ? { paddingBottom: keyboard.inset } : null,
+            ]}
           >
             <PullToRefresh
               style={[

@@ -1,6 +1,10 @@
 {
   "changes": [
-    "Open Finishing from the menu for estimated daily colors, custom paint orders and stain samples.",
-    "Mark a stain sample made or reopen it from Completed."
+    "Receive PO lines start blank. Tap Full when a line came in complete, type a partial amount, or leave it blank.",
+    "Typing a receive quantity on a phone no longer makes the sheet jump.",
+    "Custom colors can be checked in, out, and received in 0.25 gallon steps.",
+    "Back or Cancel from an item, its transactions, or check in/out returns you to the same spot in inventory.",
+    "The phone bottom bar stays put while typing and after turning the phone sideways.",
+    "Tapping into login, Material Usage, and Waste fields no longer makes the screen scroll on its own."
   ]
 }

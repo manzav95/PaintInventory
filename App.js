@@ -263,6 +263,7 @@ export default function App() {
   });
   const [materialUsageVisited, setMaterialUsageVisited] = useState(false);
   const [formulasVisited, setFormulasVisited] = useState(false);
+  const [inventoryVisited, setInventoryVisited] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [lineupAlert, setLineupAlert] = useState(null);
   const lineupAlertInitializedRef = useRef(false);
@@ -275,6 +276,9 @@ export default function App() {
     }
     if (currentScreen === 'stainFormulas') {
       setFormulasVisited(true);
+    }
+    if (currentScreen === 'list') {
+      setInventoryVisited(true);
     }
   }, [currentScreen]);
 
@@ -567,7 +571,44 @@ export default function App() {
     if (meta && !String(meta.content || "").includes("viewport-fit")) {
       meta.content = `${meta.content || "width=device-width, initial-scale=1"}, viewport-fit=cover`;
     }
-    return undefined;
+    // iOS scrolls the locked page for rotation and focused fields; put it back once nobody is typing.
+    const typing = () => {
+      const el = document.activeElement;
+      const tag = String(el?.tagName || "").toLowerCase();
+      return tag === "input" || tag === "textarea" || el?.isContentEditable === true;
+    };
+    let timer = null;
+    const resetPageScroll = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (typing()) return;
+        if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+        if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
+        if (document.body.scrollTop) document.body.scrollTop = 0;
+      }, 150);
+    };
+    // iOS Safari zooms and pans into any field under 16px; bump small ones before the tap focuses them.
+    const noZoomOnFocus = (event) => {
+      const el = event.target;
+      const tag = String(el?.tagName || "").toLowerCase();
+      if (tag !== "input" && tag !== "textarea" && tag !== "select") return;
+      if (parseFloat(window.getComputedStyle(el).fontSize) < 16) {
+        el.style.fontSize = "16px";
+      }
+    };
+    window.addEventListener("orientationchange", resetPageScroll);
+    window.addEventListener("resize", resetPageScroll);
+    window.addEventListener("scroll", resetPageScroll, { passive: true });
+    document.addEventListener("focusout", resetPageScroll);
+    document.addEventListener("touchstart", noZoomOnFocus, { capture: true, passive: true });
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      document.removeEventListener("touchstart", noZoomOnFocus, { capture: true });
+      window.removeEventListener("orientationchange", resetPageScroll);
+      window.removeEventListener("resize", resetPageScroll);
+      window.removeEventListener("scroll", resetPageScroll);
+      document.removeEventListener("focusout", resetPageScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -1971,12 +2012,12 @@ export default function App() {
     });
   };
 
-  const renderScreen = () => {
-    if (!userName && currentScreen !== 'login') {
+  const renderScreen = (screen = currentScreen) => {
+    if (!userName && screen !== 'login') {
       return <LoginScreen onLogin={handleLogin} isDarkMode={isDarkMode} onToggleDarkMode={toggleDarkMode} />;
     }
 
-    switch (currentScreen) {
+    switch (screen) {
       case 'login':
         return <LoginScreen onLogin={handleLogin} isDarkMode={isDarkMode} onToggleDarkMode={toggleDarkMode} />;
       case 'home':
@@ -2065,9 +2106,23 @@ export default function App() {
           />
         );
       case 'list':
+        // Kept mounted separately so search, filters, and scroll survive item screens.
+        return null;
+      case 'itemHistory':
+        return (
+          <ItemTransactionHistoryScreen
+            item={selectedItem}
+            onBack={() =>
+              setCurrentScreen(previousScreen === 'home' ? 'home' : 'list')
+            }
+            isAdmin={isAdmin}
+          />
+        );
+      case 'inventoryKeepAlive':
         return (
           <InventoryListScreen
-            embeddedInShell={embeddedInShell}
+            active={currentScreen === 'list'}
+            embeddedInShell={shouldUseShell('list')}
             onRefresh={handleRefresh}
             isRefreshing={isRefreshing}
             inventory={inventory}
@@ -2132,17 +2187,7 @@ export default function App() {
                   }
             }
             actorName={actorName}
-            onBack={() => navigateTo(embeddedInShell ? 'home' : 'home')}
-          />
-        );
-      case 'itemHistory':
-        return (
-          <ItemTransactionHistoryScreen
-            item={selectedItem}
-            onBack={() =>
-              setCurrentScreen(previousScreen === 'home' ? 'home' : 'list')
-            }
-            isAdmin={isAdmin}
+            onBack={() => navigateTo('home')}
           />
         );
       case 'orders':
@@ -2296,6 +2341,7 @@ export default function App() {
   const isHomeScreen = currentScreen === 'home';
   const isMaterialUsageScreen = currentScreen === 'materialUsage';
   const isFormulasScreen = currentScreen === 'stainFormulas';
+  const isInventoryScreen = currentScreen === 'list';
   const dashboardKeepAlive =
     userName && embeddedInShell && !isSales ? (
       <KeepAlivePane active={isHomeScreen}>
@@ -2372,14 +2418,23 @@ export default function App() {
       </KeepAlivePane>
     ) : null;
 
+  const inventoryKeepAlive =
+    userName && (inventoryVisited || isInventoryScreen) ? (
+      <KeepAlivePane active={isInventoryScreen} fade={false}>
+        {renderScreen('inventoryKeepAlive')}
+      </KeepAlivePane>
+    ) : null;
+
   const mainContent = (
     <View style={styles.mainStack}>
       {dashboardKeepAlive}
       {materialUsageKeepAlive}
       {formulasKeepAlive}
+      {inventoryKeepAlive}
       {(!isHomeScreen || !dashboardKeepAlive) &&
       (!isMaterialUsageScreen || !materialUsageKeepAlive) &&
-      (!isFormulasScreen || !formulasKeepAlive) ? (
+      (!isFormulasScreen || !formulasKeepAlive) &&
+      (!isInventoryScreen || !inventoryKeepAlive) ? (
         <ScreenTransition
           screenKey={`${userName ? 'in' : 'out'}:${currentScreen}`}
         >
@@ -2564,7 +2619,7 @@ export default function App() {
   return (
     <KeyboardProvider preload={false}>
     <PaperProvider theme={paperTheme}>
-      <KeyboardScreen>
+      <KeyboardScreen liftOnWeb={!(embeddedInShell && userName)}>
       <View
         {...idleTouchCaptureProps}
         style={[styles.container, isWeb && styles.containerWeb, { backgroundColor: paperTheme.colors.background }]}

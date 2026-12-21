@@ -23,11 +23,11 @@ pool.on("error", (err) => {
   console.error("PostgreSQL pool error:", err.message);
 });
 
-/** Parse gallon qty from API/DB (supports 0.5 increments). */
+/** Parse gallon qty from API/DB (supports 0.25 increments). */
 function parseStoredGallons(val) {
   const n = parseFloat(val);
   if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.round(n * 2) / 2;
+  return Math.round(n * 4) / 4;
 }
 
 const REPORT_TZ = "America/Los_Angeles";

@@ -251,6 +251,8 @@ export default function InventoryListScreen({
   initialScrollOffset = 0,
   onViewStateChange,
   embeddedInShell = false,
+  /** False while App keeps this screen mounted behind another screen. */
+  active = true,
 }) {
   const theme = useTheme();
   const ink = useMemo(
@@ -375,11 +377,66 @@ export default function InventoryListScreen({
   };
 
   useEffect(() => {
+    if (!active) return undefined;
     const timer = setTimeout(() => {
       searchInputRef.current?.focus?.();
     }, 100);
     return () => clearTimeout(timer);
-  }, []);
+  }, [active]);
+
+  // Web: remember every scroller's position while visible, put it back on return.
+  // `base` skips searching so clearing a search after check in/out lands where the full list was.
+  const screenRootRef = useRef(null);
+  const scrollMemoryRef = useRef({ all: new Map(), base: new Map() });
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const layoutKey = isDesktop ? "desktop" : isMobileLandscape ? "landscape" : "portrait";
+
+  useEffect(() => {
+    if (!isWeb) return undefined;
+    const root = screenRootRef.current;
+    if (!root || typeof root.addEventListener !== "function") return undefined;
+    const memory = scrollMemoryRef.current;
+    memory.all.clear();
+    memory.base.clear();
+    const onScroll = (event) => {
+      if (!activeRef.current) return;
+      const el = event.target;
+      if (!el || typeof el.scrollTop !== "number") return;
+      memory.all.set(el, el.scrollTop);
+      if (!String(searchQueryRef.current || "").trim()) {
+        memory.base.set(el, el.scrollTop);
+      }
+    };
+    root.addEventListener("scroll", onScroll, true);
+    return () => root.removeEventListener("scroll", onScroll, true);
+  }, [isWeb, layoutKey]);
+
+  const wasActiveRef = useRef(active);
+  useEffect(() => {
+    const returning = active && !wasActiveRef.current;
+    wasActiveRef.current = active;
+    if (!returning || !isWeb || typeof requestAnimationFrame !== "function") {
+      return undefined;
+    }
+    const { all, base } = scrollMemoryRef.current;
+    const saved = String(searchQueryRef.current || "").trim() ? all : base;
+    if (!saved.size) return undefined;
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => {
+        saved.forEach((top, el) => {
+          if (el.isConnected && el.scrollTop !== top) el.scrollTop = top;
+        });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [active, isWeb]);
 
   // Keep in sync when shell top-bar controls change view mode / book filter.
   useEffect(() => {
@@ -628,20 +685,18 @@ export default function InventoryListScreen({
   };
 
   const selectOrderForReceive = (order) => {
-    const init = {};
     const locInit = {};
     for (const line of order.lines || []) {
       const itemId = String(line.itemId ?? line.item_id ?? "").trim();
       if (!itemId) continue;
-      const remaining = lineRemainingQty(line);
-      if (remaining > 0) init[itemId] = String(remaining);
       const currentItem = inventory.find((i) => String(i.id) === String(itemId));
       if (isCustomTypeName(getItemTypeForOrder(itemId))) {
         const loc = String(currentItem?.location || "").trim();
         locInit[itemId] = loc ? resolveCustomStackLocation(loc) : "";
       }
     }
-    lineReceiveQtysRef.current = init;
+    // Lines start blank: tap Full, type a partial amount, or leave blank if nothing came.
+    lineReceiveQtysRef.current = {};
     lineReceiveLocationsRef.current = locInit;
     // Force uncontrolled inputs to re-mount with new defaults.
     setReceiveDetailKey((k) => k + 1);
@@ -695,7 +750,11 @@ export default function InventoryListScreen({
         pending.push({ itemId, qty, currentItem, location });
       }
       if (pending.length === 0) {
-        closeReceivePoModal();
+        showToast({
+          type: "info",
+          title: "Nothing to receive",
+          message: "Tap Full on each line that arrived complete, or type the gallons that came in.",
+        });
         return;
       }
 
@@ -2070,6 +2129,7 @@ export default function InventoryListScreen({
   if (isDesktop) {
     return (
       <View
+        ref={screenRootRef}
         style={[
           styles.container,
           styles.webDesktopRoot,
@@ -3266,6 +3326,7 @@ export default function InventoryListScreen({
     return (
       <>
         <View
+          ref={screenRootRef}
           style={[
             styles.container,
             styles.tableScrollFadeHost,
@@ -3802,6 +3863,7 @@ export default function InventoryListScreen({
   // Mobile portrait: fixed header, scrollable list only
   return (
     <View
+      ref={screenRootRef}
       style={[styles.container, { backgroundColor: theme.colors.background }]}
     >
       <View style={styles.headerMobilePortrait}>

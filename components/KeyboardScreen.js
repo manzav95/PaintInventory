@@ -13,8 +13,11 @@ export default function KeyboardScreen({
   style,
   offset = 0,
   fill = true,
+  /** Web only: pad for the keyboard. Off when a child (AppShell) pads its own content. */
+  liftOnWeb = true,
 }) {
-  const webInset = useKeyboardBottomInset();
+  const keyboardInset = useKeyboardBottomInset();
+  const webInset = liftOnWeb ? keyboardInset : 0;
   const fillStyle = fill ? styles.fill : null;
 
   if (Platform.OS === "web") {

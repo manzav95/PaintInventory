@@ -17,6 +17,7 @@ import { layout, motion, radius, space, type } from "../../theme/tokens";
 import { useAppLayout } from "../../utils/layout";
 import { popupSurfaceColor } from "../../utils/themeColors";
 import KeyboardScreen from "../KeyboardScreen";
+import { useWebKeyboard } from "../../utils/useKeyboardBottomInset";
 
 const OPEN_MS = motion.dialogMs || 220;
 const CLOSE_MS = motion.overlayOutMs || 150;
@@ -77,7 +78,13 @@ export default function AppSheet({
   receded = false,
 }) {
   const theme = useTheme();
-  const { width, height, isMobilePortrait } = useAppLayout();
+  const { width, height: liveHeight, isMobilePortrait } = useAppLayout();
+  // Web keyboards shrink the visible height while they slide in; sizing the sheet
+  // from that made detents re-spring on every frame of the animation.
+  const webKeyboard = useWebKeyboard();
+  const settledHeight = useRef(liveHeight);
+  if (!webKeyboard.open) settledHeight.current = liveHeight;
+  const height = webKeyboard.open ? settledHeight.current : liveHeight;
   const [mounted, setMounted] = useState(!!visible);
   const translateY = useRef(new Animated.Value(height)).current;
   const vis = useRef(new Animated.Value(0)).current;
@@ -263,6 +270,15 @@ export default function AppSheet({
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, keyboard, detentOn]);
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || !webKeyboard.open) return;
+    if (!visible || !keyboard || !detentOn || dismissing.current) return;
+    if (visNow.current < detentsRef.current.full - 2) {
+      springVis(detentsRef.current.full);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [webKeyboard.open]);
 
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;

@@ -185,9 +185,9 @@ export default function CheckInOutScreen({
     action && action !== "location" && quickQtyEnabledTypes.has(itemType);
   const halfGallonItem = allowsHalfGallon(itemType);
   const quickQtyOptions = isCustomColor
-    ? [0.5, 1, 2, 3, 4, 5]
+    ? [0.25, 0.5, 1, 2, 3, 4, 5]
     : halfGallonItem
-      ? [0.5, 1, 5, 10]
+      ? [0.25, 0.5, 1, 5, 10]
       : [5, 10, 15, 20];
 
   const hasUpcomingOrder =
@@ -673,6 +673,7 @@ export default function CheckInOutScreen({
                               onPress={() => setQuantity(String(v))}
                               style={styles.quickQtyButton}
                               contentStyle={styles.quickQtyButtonContent}
+                              labelStyle={styles.quickQtyButtonLabel}
                             >
                               {v}
                             </AppButton>
@@ -1002,7 +1003,7 @@ export default function CheckInOutScreen({
                     disabled={
                       receiveSubmitting ||
                       !receiveQty ||
-                      parseInt(receiveQty, 10) <= 0
+                      !(parseFloat(receiveQty) > 0)
                     }
                   >
                     Receive
@@ -1238,7 +1239,7 @@ const styles = StyleSheet.create({
   quickQtyRow: {
     flexDirection: "row",
     alignItems: "stretch",
-    gap: 10,
+    gap: 6,
   },
   quickQtyCell: {
     flex: 1,
@@ -1246,9 +1247,13 @@ const styles = StyleSheet.create({
   },
   quickQtyButton: {
     width: "100%",
+    minWidth: 0,
   },
   quickQtyButtonContent: {
     width: "100%",
+  },
+  quickQtyButtonLabel: {
+    marginHorizontal: 0,
   },
   submitRow: {
     flexDirection: "row",

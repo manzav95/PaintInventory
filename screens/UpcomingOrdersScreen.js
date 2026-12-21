@@ -1542,7 +1542,7 @@ export default function UpcomingOrdersScreen({
                         )}
                       </View>
                       <TextInput
-                        label={lineHalfOk ? "Qty (0.5 ok)" : "Qty"}
+                        label={lineHalfOk ? "Qty (0.25 ok)" : "Qty"}
                         value={line.quantity}
                         onChangeText={(v) =>
                           updateLine(

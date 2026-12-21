@@ -193,25 +193,44 @@ const ReceiveLineQtyInput = memo(function ReceiveLineQtyInput({
     onQtyChange(itemId, cleaned);
   };
 
+  const fillRemaining = () => {
+    const full = String(remaining);
+    setValue(full);
+    onQtyChange(itemId, full);
+  };
+  const isFull = value !== "" && Number(value) === Number(remaining);
+
   return (
-    <TextInput
-      label="Receive qty (gal)"
-      value={value}
-      onChangeText={handleChange}
-      mode="outlined"
-      dense
-      placeholder={String(remaining)}
-      keyboardType={
-        allowHalf
-          ? Platform.OS === "ios"
-            ? "decimal-pad"
-            : "numeric"
-          : Platform.OS === "ios"
-            ? "number-pad"
-            : "numeric"
-      }
-      style={styles.receiveQtyInput}
-    />
+    <View style={styles.receiveQtyRow}>
+      <TextInput
+        label="Received (gal)"
+        value={value}
+        onChangeText={handleChange}
+        mode="outlined"
+        dense
+        placeholder="0"
+        keyboardType={
+          allowHalf
+            ? Platform.OS === "ios"
+              ? "decimal-pad"
+              : "numeric"
+            : Platform.OS === "ios"
+              ? "number-pad"
+              : "numeric"
+        }
+        style={[styles.receiveQtyInput, styles.receiveQtyInputFlex]}
+      />
+      <AppButton
+        mode={isFull ? "contained" : "outlined"}
+        compact
+        icon={isFull ? "check" : undefined}
+        onPress={fillRemaining}
+        style={styles.receiveFullButton}
+        accessibilityLabel={`Received in full, ${formatGal(remaining)} gallons`}
+      >
+        Full · {formatGal(remaining)}
+      </AppButton>
+    </View>
   );
 });
 
@@ -1141,7 +1160,7 @@ export default function ReceivePoModal({
                             <ReceiveLineQtyInput
                               itemId={itemId}
                               initialQty={String(
-                                lineReceiveQtysRef.current[itemId] ?? remaining,
+                                lineReceiveQtysRef.current[itemId] ?? "",
                               )}
                               remaining={remaining}
                               allowHalf={allowsHalfGallon(
@@ -1618,6 +1637,21 @@ const styles = StyleSheet.create({
   },
   receiveQtyInput: {
     marginTop: space[2],
+  },
+  receiveQtyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    marginTop: space[2],
+  },
+  receiveQtyInputFlex: {
+    flex: 1,
+    minWidth: 0,
+    marginTop: 0,
+  },
+  receiveFullButton: {
+    flexShrink: 0,
+    marginTop: 6,
   },
   stackField: {
     marginTop: space[2],

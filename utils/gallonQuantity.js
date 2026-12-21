@@ -1,4 +1,4 @@
-/** Material types that accept 0.5 gallon increments. */
+/** Material types that accept 0.25 gallon increments. */
 export const HALF_GALLON_TYPES = new Set([
   "custom_paint",
   "custom_stain",
@@ -10,7 +10,7 @@ export function allowsHalfGallon(type) {
 }
 
 export function isHalfGallonIncrement(n) {
-  return Math.abs(n * 2 - Math.round(n * 2)) < 1e-9;
+  return Math.abs(n * 4 - Math.round(n * 4)) < 1e-9;
 }
 
 /**
@@ -43,10 +43,10 @@ export function parseGallonQuantity(raw, typeOrAllowHalf, options = {}) {
     if (!isHalfGallonIncrement(n)) {
       return {
         ok: false,
-        error: "Enter whole or half gallons (0.5 increments).",
+        error: "Enter gallons in 0.25 increments.",
       };
     }
-    return { ok: true, value: Math.round(n * 2) / 2 };
+    return { ok: true, value: Math.round(n * 4) / 4 };
   }
   if (!Number.isInteger(n) && Math.abs(n - Math.round(n)) > 1e-9) {
     return { ok: false, error: "Enter whole gallons only." };
@@ -54,11 +54,11 @@ export function parseGallonQuantity(raw, typeOrAllowHalf, options = {}) {
   return { ok: true, value: Math.round(n) };
 }
 
-/** Normalize a stored gallon value (supports halves). */
+/** Normalize a stored gallon value (supports quarters). */
 export function normalizeStoredGallons(val) {
   const n = parseFloat(val);
   if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.round(n * 2) / 2;
+  return Math.round(n * 4) / 4;
 }
 
 /** Display gallons without trailing .0 */
@@ -66,7 +66,7 @@ export function formatGallonQuantity(n) {
   const v = Number(n);
   if (!Number.isFinite(v)) return "0";
   if (Math.abs(v - Math.round(v)) < 1e-9) return String(Math.round(v));
-  return String(Math.round(v * 2) / 2);
+  return formatQuarterGallons(Math.round(v * 4) / 4);
 }
 
 /** Floor gallons to whole 0.25 increments (no rounding up). */

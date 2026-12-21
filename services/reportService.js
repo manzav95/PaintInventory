@@ -264,7 +264,7 @@ function aggregateCustomColorLines(lines, trunc, from, to, extraByItem = {}) {
   };
 
   for (const row of lines) {
-    const qty = Math.round(parseFloat(row.quantity) * 2) / 2 || 0;
+    const qty = Math.round(parseFloat(row.quantity) * 4) / 4 || 0;
     if (qty <= 0) continue;
     lineCount += 1;
     totalQuantity += qty;
@@ -691,7 +691,7 @@ async function buildClientSummary(from, to, groupBy) {
     const key = bucketKeyForDate(placed, trunc);
     const b = ensureBucket(key);
     for (const line of order.lines || []) {
-      const q = Math.round(parseFloat(line.quantity) * 2) / 2 || 0;
+      const q = Math.round(parseFloat(line.quantity) * 4) / 4 || 0;
       const itemId = String(line.itemId || line.item_id || "");
       b.orderQuantity += q;
       b.orderValue += q * (priceById[itemId] || 0);
@@ -844,7 +844,7 @@ async function buildItemActivityReport(from, to) {
       const itemId = String(line.itemId || line.item_id || "").trim();
       const entry = ensure(itemId);
       if (!entry) continue;
-      const q = Math.round(parseFloat(line.quantity) * 2) / 2 || 0;
+      const q = Math.round(parseFloat(line.quantity) * 4) / 4 || 0;
       entry.orderQuantity += q;
       entry.orderValue += q * (priceById[itemId] || 0);
     }
@@ -956,7 +956,7 @@ async function buildItemTimelineReport(itemId, from, to, groupBy) {
     for (const line of order.lines || []) {
       const lineId = String(line.itemId || line.item_id || "").trim();
       if (lineId !== id) continue;
-      const q = Math.round(parseFloat(line.quantity) * 2) / 2 || 0;
+      const q = Math.round(parseFloat(line.quantity) * 4) / 4 || 0;
       ensureBucketForDate(placed).orderQuantity += q;
     }
   }
