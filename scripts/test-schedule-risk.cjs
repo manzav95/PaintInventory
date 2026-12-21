@@ -86,3 +86,21 @@ test("schedule shorthand resolves to inventory and groups duplicate names", () =
   assert.equal(run({ finish: "SW" }, stock[1]).lead, 7);
   assert.equal(run({ finish: "SU" }, stock[0]).lead, 3);
 });
+test("shop-specific ambiguous abbreviations", () => {
+  for (const [finish, name] of [
+    ["UB", "Ultimate Black"],
+    ["SG", "Stonington Gray"],
+    ["C", "Clear - 20 Sheen"],
+    ["MT", "Montpelier"],
+    ["SWAG", "Swiss Coffee"],
+  ]) {
+    assert.equal(
+      run({ finish }, { name, type: finish === "C" ? "clear" : "paint" }).rank,
+      0,
+    );
+  }
+  assert.equal(
+    run({ finish: "Clear" }, { name: "Clear - 20 Sheen", type: "clear" }).rank,
+    4,
+  );
+});

@@ -6,6 +6,11 @@ const normalize = (value) =>
 const custom = /^custom_/;
 // Schedule shorthand is specific to the shop. Never infer it from initials.
 const aliases = new Map([
+  ["ub", "ultimateblack"],
+  ["sg", "stoningtongray"],
+  ["c", "clear20"],
+  ["mt", "montpelier"],
+  ["swag", "swisscoffee"],
   ["su", "superwhite"],
   ["sw", "southwestcherry"],
   ["swc", "southwestcherry"],
@@ -65,6 +70,21 @@ function scheduleRisk(master, inventory, lines) {
       if (!name || /^(none|unfinished|multiple|mutliple)$/i.test(name))
         continue;
       const key = normalize(name).replace(/^custom(?=[134]\d{3}$)/, "");
+      if (key === "swag") {
+        const id = "check:accentglaze";
+        if (!risks.has(id) || days < risks.get(id).days)
+          risks.set(id, {
+            id,
+            name: "SWAG · Accent glaze",
+            rank: 4,
+            qty: null,
+            days,
+            job: row.job,
+            work: row.work,
+            start: row.start,
+            day: row.day,
+          });
+      }
       const matches = index.get(aliases.get(key) || key) || [];
       const item = matches.length === 1 ? matches[0] : null;
       const job =

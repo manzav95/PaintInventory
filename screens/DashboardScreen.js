@@ -1955,66 +1955,62 @@ export default function DashboardScreen({
             <ScheduleStock key={userName} active={active} mobile={isMobileLayout} userName={userName}
               canAlert={canAlert && !attentionOpen} refreshKey={dataRefreshKey}
               onOrder={onScheduleOrder} onSchedule={onSchedule}/>
-            <View style={[styles.attentionRow,{flexGrow:1}]}>
-            {lowStockCount > 0 || !isMobileLayout ? (
-              <View ref={lowStockChipRef} collapsable={false} style={{ flexGrow: 1 }}>
-                <Pressable
-                  testID="usage_low_stock!"
-                  onPress={() =>
-                    openAttentionPanel("lowStock", lowStockChipRef)
-                  }
-                  style={[styles.attentionChip, surfaceCardStyle, isMobileLayout && styles.compactStock]}
-                >
-                  <Text
-                    style={[
-                      styles.attentionValue,
-                      isMobileLayout && {fontSize:16},
-                      { color: colors.semantic.lowStockValue },
-                    ]}
+            {!isMobileLayout && (
+              <View style={[styles.attentionRow, { flexGrow: 1 }]}>
+                <View ref={lowStockChipRef} collapsable={false} style={{ flexGrow: 1 }}>
+                  <Pressable
+                    testID="usage_low_stock!"
+                    onPress={() =>
+                      openAttentionPanel("lowStock", lowStockChipRef)
+                    }
+                    style={[styles.attentionChip, surfaceCardStyle]}
                   >
-                    {lowStockCount}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.attentionLabel,
-                      { color: theme.colors.onSurface },
-                    ]}
+                    <Text
+                      style={[
+                        styles.attentionValue,
+                        { color: colors.semantic.lowStockValue },
+                      ]}
+                    >
+                      {lowStockCount}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.attentionLabel,
+                        { color: theme.colors.onSurface },
+                      ]}
+                    >
+                      Low stock
+                    </Text>
+                  </Pressable>
+                </View>
+                <View ref={recycleChipRef} collapsable={false} style={{ flexGrow: 1 }}>
+                  <Pressable
+                    testID="usage_recycle_due!"
+                    onPress={() =>
+                      openAttentionPanel("recycle", recycleChipRef)
+                    }
+                    style={[styles.attentionChip, surfaceCardStyle]}
                   >
-                    Low stock
-                  </Text>
-                </Pressable>
+                    <Text
+                      style={[
+                        styles.attentionValue,
+                        { color: colors.semantic.recycleBannerText },
+                      ]}
+                    >
+                      {recycleDueCount}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.attentionLabel,
+                        { color: theme.colors.onSurface },
+                      ]}
+                    >
+                      Recycle due
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
-            ) : null}
-            {recycleDueCount > 0 || !isMobileLayout ? (
-              <View ref={recycleChipRef} collapsable={false} style={{ flexGrow: 1 }}>
-                <Pressable
-                  testID="usage_recycle_due!"
-                  onPress={() =>
-                    openAttentionPanel("recycle", recycleChipRef)
-                  }
-                  style={[styles.attentionChip, surfaceCardStyle, isMobileLayout && styles.compactStock]}
-                >
-                  <Text
-                    style={[
-                      styles.attentionValue,
-                      isMobileLayout && {fontSize:16},
-                      { color: colors.semantic.recycleBannerText },
-                    ]}
-                  >
-                    {recycleDueCount}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.attentionLabel,
-                      { color: theme.colors.onSurface },
-                    ]}
-                  >
-                    Recycle due
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-            </View>
+            )}
           </View>
         </View>
       ) : null}
@@ -3048,7 +3044,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: space[2],
   },
-  compactStock: { minWidth: 110, paddingVertical: 8, paddingHorizontal: 10, justifyContent: "center" },
   attentionChip: {
     flexDirection: "row",
     alignItems: "center",
