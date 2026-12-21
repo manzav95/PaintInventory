@@ -2,7 +2,7 @@
   "changes": [
     "Finishing now has one search bar for color, job number or material. It replaces the individual color buttons.",
     "Stain samples has its own menu entry. Tap Mark done when a sample is ready or Reopen to put it back on the list.",
-    "In Inventory, Receive PO starts with blank quantities. Tap the checkmark for a full delivery, enter a partial amount or leave an undelivered line blank. Receive turns on once you enter a quantity.",
+    "In Inventory, Receive PO starts with blank quantities. Tap the checkmark for a full delivery, enter a partial amount or leave an undelivered line blank. The Receive button stays disabled until you enter a quantity.",
     "You can check in, check out and receive custom paints and stains in quarter-gallon steps (0.25 gal).",
     "Back or Cancel returns you to your spot in Inventory after viewing an item, reviewing transactions or checking material in or out.",
     "On phones, item details open full screen. Notifications open halfway with category icons and counts on the right.",

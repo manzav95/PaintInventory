@@ -1483,6 +1483,8 @@ app.get('/', (req, res) => {
   });
 });
 
+// The update endpoint reads version.js and release-notes.json from the same
+// checkout. Deploy the server for notes-only releases as well as the web app.
 function readClientAppBuild() {
   try {
     const filePath = path.join(__dirname, '..', 'version.js');
