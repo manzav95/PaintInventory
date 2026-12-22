@@ -1,1 +1,5 @@
-{"changes":["Shimmering placeholders show where information will appear while pages load. They stay still when Reduce Motion is on.","admin Stock by schedule now shows Master Date."]}
+{
+  "changes": [
+    "The finishing master schedule refreshes every morning at 6:30 AM Pacific; stale PDF dates no longer overwrite today's schedule."
+  ]
+}

@@ -1,4 +1,5 @@
 "use strict";
+const cron = require("node-cron");
 const { getSession } = require("./stainFormulasStore");
 const {
   parseMaster,
@@ -6,7 +7,8 @@ const {
   sampleEligible,
 } = require("./finishingSchedule");
 
-const source = "http://pctm1.com/sch.pdf";
+// Daily 6:30 AM Pacific pull uses this URL; override with FINISHING_MASTER_URL if needed.
+const source = process.env.FINISHING_MASTER_URL || "http://pctm1.com/sch.pdf";
 const pacificDate = () =>
   new Date().toLocaleDateString("sv-SE", { timeZone: "America/Los_Angeles" });
 async function download() {
@@ -25,12 +27,18 @@ async function download() {
   return parseMaster(Buffer.concat(chunks));
 }
 
-function registerFinishing(app, { pool }, readMaster = download) {
+function registerFinishing(
+  app,
+  { pool },
+  readMaster = download,
+  { scheduleDailyCron = true } = {},
+) {
   let refresh,
     initialized,
     checked = 0,
-    failed = false;
-  async function update() {
+    failed = false,
+    dateRetryTimer;
+  async function update({ scheduleDateRetry = false } = {}) {
     if (!initialized) {
       await pool.query(`CREATE TABLE IF NOT EXISTS finishing_master (
         report_date text PRIMARY KEY, jobs jsonb NOT NULL);
@@ -42,6 +50,15 @@ function registerFinishing(app, { pool }, readMaster = download) {
     }
     try {
       const master = await readMaster();
+      const today = pacificDate();
+      if (master.date !== today) {
+        failed = true;
+        console.warn(
+          `Finishing master refresh skipped: PDF report date ${master.date} is not today (${today}); keeping existing schedule data`,
+        );
+        if (scheduleDateRetry) queueDateRetry();
+        return;
+      }
       await pool.query(
         `INSERT INTO finishing_master VALUES ($1,$2)
         ON CONFLICT(report_date) DO UPDATE SET jobs=excluded.jobs`,
@@ -53,6 +70,28 @@ function registerFinishing(app, { pool }, readMaster = download) {
       console.warn("Finishing master refresh failed", e.message);
     }
     checked = Date.now();
+  }
+  function queueDateRetry() {
+    if (dateRetryTimer) return;
+    dateRetryTimer = setTimeout(() => {
+      dateRetryTimer = null;
+      if (!refresh)
+        refresh = update().finally(() => {
+          refresh = null;
+        });
+    }, 12 * 60 * 1000);
+  }
+  if (scheduleDailyCron) {
+    cron.schedule(
+      "30 6 * * *",
+      () => {
+        if (!refresh)
+          refresh = update({ scheduleDateRetry: true }).finally(() => {
+            refresh = null;
+          });
+      },
+      { timezone: "America/Los_Angeles" },
+    );
   }
   async function schedule() {
     if (Date.now() - checked > (failed ? 60000 : 15 * 60000)) {
