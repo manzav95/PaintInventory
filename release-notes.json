@@ -1,6 +1,5 @@
 {
   "changes": [
-    "Pull to refresh on Finishing downloads the latest master schedule instead of reusing an older report date.",
-    "The finishing master schedule refreshes every morning at 6:30 AM Pacific; stale PDF dates no longer overwrite today's schedule."
+    "Finishing schedule picks up the latest master PDF again, including layout shifts on page 4."
   ]
 }

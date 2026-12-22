@@ -44,6 +44,7 @@ async function parseMaster(bytes) {
           match[2].padStart(2, "0"),
         ].join("-");
       }
+      const orderRight = 103;
       for (const { x, y, s } of cells) {
         const m = s.match(
           /^Mfg Start Days\s*:\s*([\d-]+),\s*Day\s*:\s*(-?\d+)/,
@@ -53,14 +54,43 @@ async function parseMaster(bytes) {
           continue;
         }
         if (x >= 15 && x < 20 && /^\d+$/.test(s)) total = Number(s);
-        if (x < 67 || x >= 89 || y < header.y + 9 || !/^\d+$/.test(s)) continue;
-        if (!group) throw Error("Missing manufacturing group");
+        if (y < header.y + 9) continue;
         const line = cells.filter((c) => Math.abs(c.y - y) < 7.3);
         const col = (left, right) =>
           line
             .filter((c) => c.x >= left && c.x < right)
             .map((c) => c.s)
             .join(" ");
+        const jobText = line
+          .filter((c) => c.x >= 25 && c.x < 47)
+          .map((c) => c.s)
+          .join(" ")
+          .replace(/^WO#\s*/, "");
+        const orderCell =
+          line.find((c) => c.x >= 67 && c.x < 89 && /^\d+$/.test(c.s)) ||
+          (/^\d+$/.test(jobText) &&
+            line
+              .filter((c) => c.x >= 89 && c.x < orderRight && /^\d+$/.test(c.s))
+              .sort((a, b) => a.x - b.x)[0]);
+        let order;
+        if (orderCell) {
+          if (x !== orderCell.x || s !== orderCell.s) continue;
+          order = s;
+        } else if (x >= 25 && x < 47 && /^\d+$/.test(s)) {
+          if (
+            cells.some(
+              (c) =>
+                c.s === s &&
+                c.x >= 25 &&
+                c.x < 47 &&
+                c.y < y - 2 &&
+                c.y > y - 25,
+            )
+          )
+            continue;
+          order = col(67, orderRight).match(/^\d+/)?.[0] || "0";
+        } else continue;
+        if (!group) throw Error("Missing manufacturing group");
         const qa = (left, right) => {
           const text = col(left, right);
           if (text === "NA") return null;
@@ -79,7 +109,7 @@ async function parseMaster(bytes) {
           page,
           job,
           part: col(47, 67),
-          order: s,
+          order,
           work,
           parent: work
             ? ref.match(/^\d{4,6}(?:-[A-Za-z0-9]+)?$/)?.[0]
