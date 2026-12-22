@@ -38,7 +38,7 @@ function registerFinishing(
     checked = 0,
     failed = false,
     dateRetryTimer;
-  async function update({ scheduleDateRetry = false } = {}) {
+  async function update({ force = false, scheduleDateRetry = false } = {}) {
     if (!initialized) {
       await pool.query(`CREATE TABLE IF NOT EXISTS finishing_master (
         report_date text PRIMARY KEY, jobs jsonb NOT NULL);
@@ -51,12 +51,25 @@ function registerFinishing(
     try {
       const master = await readMaster();
       const today = pacificDate();
-      if (master.date !== today) {
-        failed = true;
-        console.warn(
-          `Finishing master refresh skipped: PDF report date ${master.date} is not today (${today}); keeping existing schedule data`,
-        );
-        if (scheduleDateRetry) queueDateRetry();
+      const {
+        rows: [latest],
+      } = await pool.query(
+        "SELECT report_date FROM finishing_master ORDER BY report_date DESC LIMIT 1",
+      );
+      const shouldPersist = force
+        ? !latest ||
+          master.date === today ||
+          master.date > latest.report_date
+        : master.date === today;
+      if (!shouldPersist) {
+        failed = !force;
+        if (!force) {
+          console.warn(
+            `Finishing master refresh skipped: PDF report date ${master.date} is not today (${today}); keeping existing schedule data`,
+          );
+          if (scheduleDateRetry) queueDateRetry();
+        }
+        checked = Date.now();
         return;
       }
       await pool.query(
@@ -76,7 +89,7 @@ function registerFinishing(
     dateRetryTimer = setTimeout(() => {
       dateRetryTimer = null;
       if (!refresh)
-        refresh = update().finally(() => {
+        refresh = update({ scheduleDateRetry: true }).finally(() => {
           refresh = null;
         });
     }, 12 * 60 * 1000);
@@ -93,10 +106,13 @@ function registerFinishing(
       { timezone: "America/Los_Angeles" },
     );
   }
-  async function schedule() {
-    if (Date.now() - checked > (failed ? 60000 : 15 * 60000)) {
+  async function schedule({ force = false } = {}) {
+    if (
+      force ||
+      Date.now() - checked > (failed ? 60000 : 15 * 60000)
+    ) {
       if (!refresh)
-        refresh = update().finally(() => {
+        refresh = update({ force }).finally(() => {
           refresh = null;
         });
       await refresh;
@@ -130,6 +146,18 @@ function registerFinishing(
       next();
     } catch {
       res.status(503).json({ error: "Could not verify sign-in." });
+    }
+  });
+  app.post("/api/finishing/refresh", async (req, res) => {
+    try {
+      const data = await schedule({ force: true });
+      res.json({ date: data.date, stale: data.stale });
+    } catch (e) {
+      console.error("Finishing refresh", e.message);
+      res.status(503).json({
+        error:
+          "Could not download the master schedule. Try again shortly.",
+      });
     }
   });
   app.get("/api/finishing/stock", async (req, res) => {

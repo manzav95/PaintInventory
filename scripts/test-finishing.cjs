@@ -84,7 +84,7 @@ test("admin alerts and shared sample state exclude WOs, 999s and future jobs", a
       return { rows: [] };
     },
   };
-  let get, put;
+  let get, put, postRefresh;
   registerFinishing(
     {
       use() {},
@@ -93,6 +93,9 @@ test("admin alerts and shared sample state exclude WOs, 999s and future jobs", a
       },
       put(_, fn) {
         put = fn;
+      },
+      post(path, fn) {
+        if (path === "/api/finishing/refresh") postRefresh = fn;
       },
     },
     { pool },
@@ -137,12 +140,15 @@ test("PDF with a non-today report date does not replace stored master", async ()
   let masterWrites = 0;
   const pool = {
     async query(sql, args) {
+      if (sql.includes("CREATE TABLE")) return { rows: [] };
       if (sql.includes("INSERT INTO finishing_master")) {
         masterWrites++;
         throw new Error("must not upsert stale PDF");
       }
       if (sql.includes("SELECT * FROM finishing_master"))
         return { rows: [{ jobs, report_date: today }] };
+      if (sql.includes("ORDER BY report_date DESC LIMIT 1"))
+        return { rows: [{ report_date: today }] };
       if (sql.includes("finishing_samples")) return { rows: [] };
       return { rows: [] };
     },
@@ -155,6 +161,7 @@ test("PDF with a non-today report date does not replace stored master", async ()
         getStale = fn;
       },
       put() {},
+      post() {},
     },
     { pool },
     async () => ({ date: "2000-01-01", rows: [{ job: "stale" }] }),
@@ -173,6 +180,99 @@ test("PDF with a non-today report date does not replace stored master", async ()
   assert.equal(masterWrites, 0);
   assert.equal(payload.stale, true);
   assert.equal(payload.date, today);
+});
+test("forced refresh stores a newer master; scheduled refresh keeps today-only", async () => {
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/Los_Angeles",
+  });
+  const older = "2026-12-17";
+  const newer = "2026-12-20";
+  const jobs = [{ ...base, job: "100" }];
+  const masters = new Map([[older, jobs]]);
+  let pdfDate = older;
+  const pool = {
+    async query(sql, args) {
+      if (sql.includes("CREATE TABLE")) return { rows: [] };
+      if (sql.includes("ORDER BY report_date DESC LIMIT 1"))
+        return {
+          rows: masters.size
+            ? [
+                {
+                  report_date: [...masters.keys()].sort().at(-1),
+                  jobs: masters.get([...masters.keys()].sort().at(-1)),
+                },
+              ]
+            : [],
+        };
+      if (sql.includes("INSERT INTO finishing_master")) {
+        masters.set(args[0], JSON.parse(args[1]));
+        return { rows: [] };
+      }
+      if (sql.includes("SELECT * FROM finishing_master"))
+        return {
+          rows: [
+            {
+              report_date: [...masters.keys()].sort().at(-1),
+              jobs: masters.get([...masters.keys()].sort().at(-1)),
+            },
+          ],
+        };
+      if (sql.includes("finishing_samples")) return { rows: [] };
+      return { rows: [] };
+    },
+  };
+  let get, postRefresh;
+  registerFinishing(
+    {
+      use() {},
+      get(_, fn) {
+        get = fn;
+      },
+      put() {},
+      post(path, fn) {
+        if (path === "/api/finishing/refresh") postRefresh = fn;
+      },
+    },
+    { pool },
+    async () => ({ date: pdfDate, rows: jobs }),
+    { scheduleDailyCron: false },
+  );
+  const req = { finisher: { role: "user", userName: "demo" }, query: {} };
+  const capture = () => {
+    let result;
+    return [
+      {
+        json(v) {
+          result = v;
+        },
+        status(n) {
+          this.code = n;
+          return this;
+        },
+        sendStatus(n) {
+          this.code = n;
+        },
+      },
+      () => result,
+    ];
+  };
+  const [res0, out0] = capture();
+  await get(req, res0);
+  assert.equal([...masters.keys()].sort().at(-1), older);
+  pdfDate = newer;
+  const [res, out] = capture();
+  await postRefresh(req, res);
+  const refresh = out();
+  assert.equal(refresh.date, newer);
+  assert.equal(refresh.stale, newer !== today);
+  assert.equal([...masters.keys()].sort().at(-1), newer);
+  pdfDate = older;
+  await postRefresh(req, res);
+  assert.equal([...masters.keys()].sort().at(-1), newer);
+  pdfDate = today;
+  await postRefresh(req, res);
+  assert.equal([...masters.keys()].sort().at(-1), today);
+  assert.equal(out().stale, false);
 });
 if (process.argv[2])
   test("December 17 master reconciles all four pages", async () => {
