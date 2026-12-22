@@ -97,6 +97,7 @@ test("admin alerts and shared sample state exclude WOs, 999s and future jobs", a
     },
     { pool },
     async () => ({ date, rows: jobs }),
+    { scheduleDailyCron: false },
   );
   const req = {
     finisher: { role: "admin", userName: "demo" },
@@ -127,6 +128,51 @@ test("admin alerts and shared sample state exclude WOs, 999s and future jobs", a
     await get(req, res);
     assert.equal(result.codes.length, done ? 0 : 1);
   }
+});
+test("PDF with a non-today report date does not replace stored master", async () => {
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/Los_Angeles",
+  });
+  const jobs = [{ ...base }];
+  let masterWrites = 0;
+  const pool = {
+    async query(sql, args) {
+      if (sql.includes("INSERT INTO finishing_master")) {
+        masterWrites++;
+        throw new Error("must not upsert stale PDF");
+      }
+      if (sql.includes("SELECT * FROM finishing_master"))
+        return { rows: [{ jobs, report_date: today }] };
+      if (sql.includes("finishing_samples")) return { rows: [] };
+      return { rows: [] };
+    },
+  };
+  let getStale;
+  registerFinishing(
+    {
+      use() {},
+      get(_, fn) {
+        getStale = fn;
+      },
+      put() {},
+    },
+    { pool },
+    async () => ({ date: "2000-01-01", rows: [{ job: "stale" }] }),
+    { scheduleDailyCron: false },
+  );
+  const req = { finisher: { role: "user" }, query: {} };
+  let payload;
+  await getStale(req, {
+    json(v) {
+      payload = v;
+    },
+    status() {
+      return this;
+    },
+  });
+  assert.equal(masterWrites, 0);
+  assert.equal(payload.stale, true);
+  assert.equal(payload.date, today);
 });
 if (process.argv[2])
   test("December 17 master reconciles all four pages", async () => {
