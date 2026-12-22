@@ -1,4 +1,6 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { test } = require("node:test");
 const {
   parseMaster,
@@ -273,6 +275,20 @@ test("forced refresh stores a newer master; scheduled refresh keeps today-only",
   await postRefresh(req, res);
   assert.equal([...masters.keys()].sort().at(-1), today);
   assert.equal(out().stale, false);
+});
+test("December 22 master parses shifted order column and wrapped jobs", async () => {
+  const { date, rows } = await parseMaster(
+    fs.readFileSync(
+      path.join(
+        __dirname,
+        "../server/test-fixtures/finishing-master-2026-12-22.pdf",
+      ),
+    ),
+  );
+  assert.equal(date, "2026-12-22");
+  assert.equal(rows.length, 71);
+  assert.ok(rows.some((r) => r.job === "55002" && r.order === "0"));
+  assert.equal(rows.find((r) => r.job === "63769")?.order, "31");
 });
 if (process.argv[2])
   test("December 17 master reconciles all four pages", async () => {
