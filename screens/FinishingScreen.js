@@ -175,13 +175,15 @@ export default function FinishingScreen({ samples, refreshKey, onFormula }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
-  async function load(row) {
+  async function load(row, { forceRefresh = false } = {}) {
     const id = ++seq.current;
     setBusy(true);
     setError("");
     try {
       if (row)
         await finishingRequest("/sample", { key: row.key, done: !row.done });
+      else if (forceRefresh)
+        await finishingRequest("/refresh", undefined, { method: "POST" });
       const next = await finishingRequest();
       if (id === seq.current) setData(next);
     } catch (e) {
@@ -191,7 +193,7 @@ export default function FinishingScreen({ samples, refreshKey, onFormula }) {
     }
   }
   useEffect(() => {
-    load();
+    load(undefined, { forceRefresh: true });
     const timer = setInterval(() => load(), 15 * 60 * 1000);
     return () => {
       clearInterval(timer);

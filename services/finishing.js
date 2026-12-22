@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import config from "../config";
 import { authHeaders } from "../utils/authToken";
 
-export async function finishingRequest(path = "", body) {
+export async function finishingRequest(path = "", body, { method } = {}) {
+  const m = method ?? (body ? "PUT" : "GET");
   const response = await fetch(config.API_URL + "/api/finishing" + path, {
-    method: body ? "PUT" : "GET",
+    method: m,
     headers: authHeaders(body ? { "Content-Type": "application/json" } : {}),
     cache: "no-store",
     body: body ? JSON.stringify(body) : undefined,
